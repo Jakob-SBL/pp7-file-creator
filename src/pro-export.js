@@ -303,7 +303,6 @@ export function createNativePresentation(slides, templates) {
     const meta = slideFields.filter(field => field.number === 12);
     const objects = slideFields.filter(field => field.number === 13);
 
-    }
     if (meta.length !== 1 || objects.length !== 1) {
       throw new Error('Die Folienstruktur der verwendeten ProPresenter-Vorlage ist nicht eindeutig.');
     }
