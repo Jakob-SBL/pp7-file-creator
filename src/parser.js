@@ -57,7 +57,7 @@ const bookPattern = BOOKS.map(x => {
   if (numbered) return `${numbered[1]}\\.\\s*${numbered[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`;
   return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }).sort((a,b)=>b.length-a.length).join('|');
-const referenceCore = `\\b(?:${bookPattern})\\s+\\d+(?:\\s*[:,.]\\s*\\d+[a-b]?(?:\\s*[-–]\\s*\\d+[a-b]?)?(?:\\s*[,;+]\\s*\\d+[a-b]?(?:\\s*[-–]\\s*\\d+[a-b]?)?)*)?`;
+const referenceCore = `\\b(?:${bookPattern})\\s+\\d+(?:\\s*[:,.]\\s*\\d+[a-b]?(?:\\s*[-–]\\s*\\d+[a-b]?)?(?:\\s*[,;+&]\\s*\\d+[a-b]?(?:\\s*[-–]\\s*\\d+[a-b]?)?)*)?`;
 // Unterstützt sowohl „Joh 15,16“ als auch „(Joh 15,16)“ sowie Referenzen
 // vor dem Text mit Übersetzungsangabe wie „(NGÜ)“.
 const translationSuffix = '(?:\\s+(?:NGÜ|NIV|ELB|HFA|SCH|LUT(?:HER)?(?:\\s*20\\d{2})?|GNB|NEÜ|NLB|EU|EÜ|SLT|ZB|REB))?';
@@ -136,7 +136,7 @@ function isNumberedPoint(value) {
 
 function getVerseRange(reference) {
   // Die erste Versangabe der Referenz ist maßgeblich (z. B. 10:1-4).
-  const match = reference.match(/[,:.]\s*(\d+)\s*(?:[-–]|\+)\s*(\d+)/);
+    const match = reference.match(/[,:.&]\s*(\d+)\s*(?:[-–]|\+)\s*(\d+)/);
   if (!match) return null;
   const first = Number(match[1]);
   const last = Number(match[2]);
