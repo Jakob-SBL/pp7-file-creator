@@ -278,6 +278,18 @@ export function createNativePresentation(slides, templates) {
   const groups = new Map();
   let lastGroupKey = null;
   let groupNumber = -1;
+    // ProPresenter speichert Gruppen in Feld 12 / Unterfeld 1 der Folien-Metadaten.
+  // Die Struktur wird aus der mitgelieferten Punktvorlage übernommen, damit
+  // keine unbekannten PP7-Felder geraten oder verworfen werden.
+  const pointBaseFields = parseMessage(templates.point);
+  const pointMeta = pointBaseFields.find(field => field.number === 12);
+  const pointMetaFields = pointMeta ? parseMessage(pointMeta.value) : [];
+  const pointGroupField = pointMetaFields.find(field => field.number === 1);
+  const groupPrototype = pointGroupField ? parseMessage(pointGroupField.value) : [];
+
+  if (!groupPrototype.some(field => field.number === 2) || !groupPrototype.some(field => field.number === 3)) {
+    throw new Error('Die Gruppenstruktur der PP7-Vorlage konnte nicht gelesen werden.');
+  }
   const generated = slides.map((slide, index) => {
     const hasContent = Boolean(slide?.content?.trim());
     const hasBaptismName = slide?.type === 'baptism' && Boolean(slide?.name?.trim());
@@ -290,16 +302,7 @@ export function createNativePresentation(slides, templates) {
     const slideFields = fields.filter(field => field.number === 12 || field.number === 13);
     const meta = slideFields.filter(field => field.number === 12);
     const objects = slideFields.filter(field => field.number === 13);
-        // Gruppenstruktur direkt aus der verwendeten Folienvorlage übernehmen.
-    const slideMetaFields = parseMessage(metaField.value);
-    const slideGroupField = slideMetaFields.find(field => field.number === 1);
-    const groupPrototype = slideGroupField
-      ? parseMessage(slideGroupField.value)
-      : [];
 
-    if (!groupPrototype.some(field => field.number === 2) ||
-        !groupPrototype.some(field => field.number === 3)) {
-      throw new Error('Die Gruppenstruktur der Folienvorlage konnte nicht gelesen werden.');
     }
     if (meta.length !== 1 || objects.length !== 1) {
       throw new Error('Die Folienstruktur der verwendeten ProPresenter-Vorlage ist nicht eindeutig.');
