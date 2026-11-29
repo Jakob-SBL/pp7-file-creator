@@ -250,8 +250,6 @@ export function createNativePresentation(slides, templates) {
     throw new Error('Die ProPresenter-Vorlagen sind nicht vollständig geladen.');
   }
 
-  }
-
   // Gruppenfarben: Schwarz wird grundsätzlich nicht verwendet.
   // Jede Punkt-Gruppe erhält unabhängig von ihrer Position dasselbe kräftige Rot.
   // Große, kontrastreiche Palette ohne Schwarz. Die Farben rotieren
