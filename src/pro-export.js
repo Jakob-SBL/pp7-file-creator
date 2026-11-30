@@ -342,9 +342,29 @@ export function createNativePresentation(slides, templates) {
       ? { ...field, value: groupMetadataBytes }
       : field);
     const nextMeta = { ...metaField, value: encodeMessage(nextMetaFields) };
-    return { meta: nextMeta, object: objectField };
+    return { meta: nextMeta, object: objectField, groupKey };
   });
-
+  // ProPresenter speichert die Gruppenmetadaten einmal pro Gruppe.
+  // Die einzelnen Folien-IDs werden als wiederholte Feld-2-Einträge gesammelt.
+  const groupedMetadata = new Map();
+  for (const item of generated) {
+    const itemMetaFields = parseMessage(item.meta.value);
+    const memberFields = itemMetaFields.filter(field => field.number === 2);
+    if (!groupedMetadata.has(item.groupKey)) {
+      groupedMetadata.set(item.groupKey, {
+        meta: item.meta,
+        fields: itemMetaFields.filter(field => field.number !== 2),
+        members: [...memberFields]
+      });
+    } else {
+      groupedMetadata.get(item.groupKey).members.push(...memberFields);
+    }
+  }
+  const groupMetadata = [...groupedMetadata.values()].map(group => ({
+    ...group.meta,
+    value: encodeMessage([...group.fields, ...group.members])
+  }));
+  
   // Die Punktvorlage enthält die globalen Präsentations-/Übergangsmetadaten.
   // Wir übernehmen diese einmalig und ersetzen nur die Folienobjekte.
   const baseFields = parseMessage(templates.point);
@@ -353,7 +373,7 @@ export function createNativePresentation(slides, templates) {
   for (const field of baseFields) {
     if (field.number === 12 || field.number === 13) {
       if (!insertedSlides) {
-        outputFields.push(...generated.map(item => item.meta));
+        outputFields.push(...groupMetadata);
         outputFields.push(...generated.map(item => item.object));
         insertedSlides = true;
       }
