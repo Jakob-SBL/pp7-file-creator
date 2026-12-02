@@ -95,6 +95,7 @@
 }
 
 .lyrics-filename input {
+  width: 390px;
   max-width: 100%;
   height: 44px;
   font-size: 14px;
