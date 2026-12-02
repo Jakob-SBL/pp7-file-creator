@@ -32,3 +32,145 @@
 .editor-actions-bottom{justify-content:flex-end;min-height:0;padding-top:14px}
 @media(max-width:600px){.editor-actions-bottom{padding-bottom:0}}
 .editor-actions-bottom .add-slide-button{position:static}
+/* =========================================
+   MODUS-UMSCHALTER: PREDIGT / LYRICS
+   ========================================= */
+
+.mode-switch {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  background: #222;
+  border: 1px solid #505050;
+  border-radius: 9px;
+  gap: 3px;
+}
+
+.mode-button {
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 22px;
+  background: transparent;
+  color: #bdbdbd;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s, color .18s;
+}
+
+.mode-button:hover {
+  background: #383838;
+  color: #fff;
+}
+
+.mode-button.active {
+  background: #f0f0f0;
+  color: #171717;
+}
+
+
+/* =========================================
+   LYRICS EINGABESEITE
+   ========================================= */
+
+.lyrics-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.lyrics-filename {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lyrics-filename label,
+.lyrics-input-column > label {
+  display: block;
+  color: #f0f0f0;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.lyrics-filename input {
+  max-width: 100%;
+  height: 44px;
+  font-size: 14px;
+}
+
+.field-description {
+  display: block;
+  margin-top: 5px;
+  color: #aaa;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.lyrics-input-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.lyrics-input-column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lyrics-textarea {
+  width: 100%;
+  min-height: 340px;
+  resize: vertical;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.lyrics-info {
+  padding: 13px 15px;
+  border: 1px solid #505050;
+  border-radius: 8px;
+  background: #222;
+  color: #c5c5c5;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.lyrics-info strong {
+  color: #fff;
+}
+
+.lyrics-actions {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex-wrap: wrap;
+}
+
+
+/* =========================================
+   RESPONSIVE DARSTELLUNG
+   ========================================= */
+
+@media (max-width: 850px) {
+  .lyrics-input-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lyrics-textarea {
+    min-height: 240px;
+  }
+
+  .mode-switch {
+    width: 100%;
+  }
+
+  .mode-button {
+    flex: 1;
+  }
+}
