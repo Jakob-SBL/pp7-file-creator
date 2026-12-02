@@ -6,22 +6,104 @@ import pointTemplateUrl from '../templates/Template_Stichpunkte.pro?url';
 
 const app = document.querySelector('#app');
 app.innerHTML = `
-  <header class="topbar"><div class="topbar-inner"><div><h1>PP7 file creator</h1><p>Predigt-E-Mails vorbereiten und Folien bearbeiten</p></div><span class="session-note">Sitzungsdaten · werden nicht dauerhaft gespeichert</span></div></header>
+  <header class="topbar">   <div class="topbar-inner">     <div>       <h1>PP7 file creator</h1>       <p>Predigten und Lyrics für ProPresenter vorbereiten</p>     </div>      <div class="mode-switch" role="group" aria-label="Arbeitsmodus">       <button type="button" class="mode-button active" data-mode="predigt" aria-pressed="true">         Predigt       </button>       <button type="button" class="mode-button" data-mode="lyrics" aria-pressed="false">         Lyrics       </button>     </div>      <span class="session-note">Sitzungsdaten · werden nicht dauerhaft gespeichert</span>   </div> </header>
   <main class="container">
-    <section class="panel input-panel">
+      <!-- LYRICS MODUS -->
+    <section class="panel lyrics-panel" id="lyrics-mode" hidden>
+
+      <div class="section-heading">
+        <div>
+          <span class="step">LYRICS</span>
+          <h2>Song vorbereiten</h2>
+          <p class="subheading">
+            Songtext und Übersetzung eingeben und anschließend die Folien bearbeiten.
+          </p>
+        </div>
+      </div>
+
+      <div class="lyrics-filename">
+        <label for="lyrics-filename">Dateiname</label>
+        <input
+          id="lyrics-filename"
+          type="text"
+          placeholder="z. B. What A God"
+          autocomplete="off"
+        >
+        <span class="hint">
+          Dieser Name wird später für die exportierte PP7-Datei verwendet.
+        </span>
+      </div>
+
+      <div class="lyrics-input-grid">
+
+        <div class="lyrics-input-column">
+          <label for="lyrics-text">
+            Lyrics
+            <span class="field-description">Originaltext · gesungene Sprache</span>
+          </label>
+          <textarea
+            id="lyrics-text"
+            class="lyrics-textarea"
+            placeholder="Hier den gesungenen Songtext einfügen …
+
+V1 - First line of the song
+Second line of the song
+
+C1 - Here comes the chorus
+Second chorus line"
+          ></textarea>
+        </div>
+
+        <div class="lyrics-input-column">
+          <label for="lyrics-translation">
+            Übersetzung
+            <span class="field-description">Deutsche Übersetzung</span>
+          </label>
+          <textarea
+            id="lyrics-translation"
+            class="lyrics-textarea"
+            placeholder="Hier die deutsche Übersetzung einfügen …
+
+Erste Zeile des Liedes
+Zweite Zeile des Liedes
+
+Hier kommt der Refrain
+Zweite Zeile des Refrains"
+          ></textarea>
+        </div>
+
+      </div>
+
+      <div class="lyrics-info">
+        <strong>Hinweis:</strong>
+        Die Lyrics-Funktion wird gerade vorbereitet. Die Eingabefelder
+        funktionieren bereits. Die automatische Folienaufteilung und
+        der PP7-Export werden im nächsten Schritt ergänzt.
+      </div>
+
+      <div class="lyrics-actions">
+        <button type="button" class="primary" disabled>
+          Präsentation erstellen
+        </button>
+        <span class="hint">Noch nicht verfügbar</span>
+      </div>
+
+    </section>
+    <!-- ENDE LYRICS MODUS -->
+    <section class="panel input-panel predigt-only">
       <div class="section-heading"><div><span class="step">SCHRITT 1</span><h2>Predigt-E-Mail einfügen</h2></div></div>
       <textarea id="sermon-input" placeholder="Füge hier den Text deiner Predigt-E-Mail ein …"></textarea>
       <div class="actions"><button id="create-slides" class="primary">Präsentation erstellen</button><span class="hint">Bilder und Grafiken aus der E-Mail werden nicht verarbeitet.</span></div>
     </section>
-    <section class="panel export-toolbar" id="export-toolbar" hidden><button class="primary export-all-slides">PP7-Datei herunterladen</button></section>
-    <section class="panel editor-panel" id="editor" hidden>
+    <section class="panel export-toolbar predigt-only" id="export-toolbar" hidden><button class="primary export-all-slides">PP7-Datei herunterladen</button></section>
+    <section class="panel editor-panel predigt-only" id="editor" hidden>
       <div class="section-heading editor-heading"><div><span class="step">SCHRITT 2</span><h2>Folien bearbeiten</h2><p class="subheading">Alle Folien untereinander – Vorschau links, Bearbeitung rechts.</p></div><div class="editor-actions"><button id="add-slide" class="secondary add-slide-button">＋ Folie hinzufügen</button></div></div>
       <div class="slides-stack" id="slides-stack"></div>
       <div class="bottom-note"><strong>Gesamtexport:</strong> Alle Folien werden in ihrer aktuellen Reihenfolge in einer einzigen nativen ProPresenter-Datei gespeichert. Jede Folie erhält ihre PP7-Gruppe und Gruppenfarbe automatisch.</div>
       <div class="editor-actions editor-actions-bottom"><button class="secondary add-slide-button">＋ Folie hinzufügen</button></div>
     </section>
-    <section class="panel export-bottom-toolbar" id="export-bottom-toolbar" hidden><button class="primary export-all-slides">PP7-Datei herunterladen</button></section>
-    <div id="empty-state" class="empty-state"><span class="empty-icon">✦</span><strong>Noch keine Folien erstellt</strong><p>Füge oben deinen E-Mail-Text ein und klicke auf „Präsentation erstellen“.</p></div>
+    <section class="panel export-bottom-toolbar predigt-only" id="export-bottom-toolbar" hidden><button class="primary export-all-slides">PP7-Datei herunterladen</button></section>
+    <div id="empty-state" class="empty-state predigt-only"><span class="empty-icon">✦</span><strong>Noch keine Folien erstellt</strong><p>Füge oben deinen E-Mail-Text ein und klicke auf „Präsentation erstellen“.</p></div>
   </main>`;
 
 let slides = [];
@@ -291,3 +373,30 @@ $('create-slides').addEventListener('click', () => {
   render();
 });
 $('empty-state').hidden = false;
+// Zwischen Predigt- und Lyrics-Modus umschalten
+const modeButtons = document.querySelectorAll('.mode-button');
+
+function setMode(mode) {
+  const isLyrics = mode === 'lyrics';
+
+  document.querySelectorAll('.predigt-only').forEach(element => {
+    element.hidden = isLyrics;
+  });
+
+  $('lyrics-mode').hidden = !isLyrics;
+
+  modeButtons.forEach(button => {
+    const isActive = button.dataset.mode === mode;
+    button.classList.toggle('active', isActive);
+    button.setAttribute('aria-pressed', String(isActive));
+  });
+}
+
+modeButtons.forEach(button => {
+  button.addEventListener('click', () => {
+    setMode(button.dataset.mode);
+  });
+});
+
+// Beim Öffnen immer mit Predigt starten
+setMode('predigt');
