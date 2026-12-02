@@ -398,3 +398,38 @@ modeButtons.forEach(button => {
 
 // Beim Öffnen immer mit Predigt starten
 setMode('predigt');
+// Lyrics und Übersetzung synchron scrollen
+const lyricsTextarea = $('lyrics-text');
+const translationTextarea = $('lyrics-translation');
+
+let isSyncingScroll = false;
+
+function syncTextareaScroll(source, target) {
+  if (isSyncingScroll) return;
+
+  isSyncingScroll = true;
+
+  const sourceMaxScroll =
+    source.scrollHeight - source.clientHeight;
+
+  const targetMaxScroll =
+    target.scrollHeight - target.clientHeight;
+
+  const scrollRatio = sourceMaxScroll > 0
+    ? source.scrollTop / sourceMaxScroll
+    : 0;
+
+  target.scrollTop = scrollRatio * targetMaxScroll;
+
+  requestAnimationFrame(() => {
+    isSyncingScroll = false;
+  });
+}
+
+lyricsTextarea.addEventListener('scroll', () => {
+  syncTextareaScroll(lyricsTextarea, translationTextarea);
+});
+
+translationTextarea.addEventListener('scroll', () => {
+  syncTextareaScroll(translationTextarea, lyricsTextarea);
+});
