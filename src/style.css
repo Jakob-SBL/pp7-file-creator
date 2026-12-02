@@ -110,11 +110,13 @@
 
 .lyrics-input-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
   align-items: stretch;
+  max-width: 1000px;
+  width: 100%;
+  margin: 0 auto;
 }
-
 .lyrics-input-column {
   min-width: 0;
   display: flex;
