@@ -26,7 +26,7 @@ app.innerHTML = `
         <input
           id="lyrics-filename"
           type="text"
-          placeholder="z. B. What A God"
+          placeholder="z. B. One Way EN"
           autocomplete="off"
         >
         <span class="hint">
@@ -39,7 +39,6 @@ app.innerHTML = `
         <div class="lyrics-input-column">
           <label for="lyrics-text">
             Lyrics
-            <span class="field-description">Originaltext · gesungene Sprache</span>
           </label>
           <textarea
             id="lyrics-text"
@@ -57,7 +56,6 @@ Second chorus line"
         <div class="lyrics-input-column">
           <label for="lyrics-translation">
             Übersetzung
-            <span class="field-description">Deutsche Übersetzung</span>
           </label>
           <textarea
             id="lyrics-translation"
