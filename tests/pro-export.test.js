@@ -143,7 +143,10 @@ test('weist jeder Punktfolie eine eigene Gruppe zu und fasst geteilte Bibelstell
     const name = rootFields(group.value).find(field => field.number === 2);
     return new TextDecoder().decode(name.value);
   });
-  assert.deepEqual(groupNames, ['Punkt', 'Johannes 3,16-17', 'Johannes 3,16-17', 'Punkt']);
+  assert.deepEqual(groupNames, ['Punkt', 'Johannes 3,16-17', 'Punkt']);
+  const sharedBibleGroup = rootFields(metadata[1].value);
+  assert.equal(sharedBibleGroup.filter(field => field.number === 2).length, 2,
+    'Die geteilte Bibelstelle wird in einem Gruppen-Eintrag mit zwei Folien-IDs zusammengefasst.');
 });
 
 

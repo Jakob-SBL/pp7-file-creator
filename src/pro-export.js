@@ -368,6 +368,26 @@ export function createNativePresentation(slides, templates) {
   // Die Punktvorlage enthält die globalen Präsentations-/Übergangsmetadaten.
   // Wir übernehmen diese einmalig und ersetzen nur die Folienobjekte.
   const baseFields = parseMessage(templates.point);
+  // Die vorhandene Präsentation enthält eine Arrangement-Liste, die pro
+  // Folie auf die jeweilige Gruppen-UUID verweist. Diese Referenzen müssen
+  // zu den neu erzeugten Gruppen passen, sonst bleibt das alte Song-Arrangement zurück.
+  const arrangementTemplate = baseFields.find(field => field.number === 11);
+  const updatedArrangement = arrangementTemplate ? {
+    ...arrangementTemplate,
+    value: encodeMessage([
+      ...parseMessage(arrangementTemplate.value).filter(field => field.number !== 3),
+      ...generated.map(item => ({
+        number: 3,
+        wire: 2,
+        value: encodeMessage([{
+          number: 1,
+          wire: 2,
+          value: new TextEncoder().encode(groups.get(item.groupKey).id)
+        }])
+      }))
+    ])
+  } : null;
+
   const outputFields = [];
   let insertedSlides = false;
   for (const field of baseFields) {
@@ -382,5 +402,212 @@ export function createNativePresentation(slides, templates) {
     outputFields.push(field);
   }
   if (!insertedSlides) throw new Error('Die Basis-Präsentationsvorlage enthält keine Folienposition.');
+  return encodeMessage(outputFields);
+}
+
+/**
+ * Erstellt eine native Lyrics-Präsentation aus der gelieferten What A God-
+ * Präsentation. Es wird eine originale Liedfolie mit ihren drei RTF-Feldern
+ * (Lyrics, Übersetzung und Stage-Display-Notes) geklont; Layout und Theme
+ * bleiben dadurch erhalten.
+ */
+export function createNativeLyricsPresentation(slides, templateBytes, presentationTitle = '') {
+  if (!Array.isArray(slides) || !slides.length) {
+    throw new Error('Es gibt keine Lyrics-Folien zum Exportieren.');
+  }
+  if (!(templateBytes instanceof Uint8Array)) {
+    throw new Error('Die Lyrics-ProPresenter-Vorlage konnte nicht geladen werden.');
+  }
+
+  const baseFields = parseMessage(templateBytes);
+  const metadataFields = baseFields.filter(field => field.number === 12);
+  const objectFields = baseFields.filter(field => field.number === 13);
+  const decoder = new TextDecoder('utf-8');
+
+  const readGroupRecord = metadataField => {
+    const metaFields = parseMessage(metadataField.value);
+    const groupField = metaFields.find(field => field.number === 1);
+    if (!groupField) return null;
+    const groupFields = parseMessage(groupField.value);
+    const nameField = groupFields.find(field => field.number === 2);
+    const name = nameField ? decoder.decode(nameField.value) : '';
+    const memberIds = metaFields
+      .filter(field => field.number === 2)
+      .map(field => decoder.decode(field.value).match(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/i)?.[0])
+      .filter(Boolean);
+    return { name, groupFields, memberIds };
+  };
+
+  const sourceGroups = metadataFields.map(readGroupRecord).filter(Boolean);
+  const verseGroup = sourceGroups.find(group => group.name === 'Verse 1');
+  const instrumentalGroup = sourceGroups.find(group => group.name === 'Instrumental');
+  if (!verseGroup || !verseGroup.memberIds.length || !instrumentalGroup || !instrumentalGroup.memberIds.length) {
+    throw new Error('Die Lyrics-Vorlage enthält nicht die erwarteten Gruppen „Verse 1“ und „Instrumental“.');
+  }
+
+  const findObjectForGroup = group => objectFields.find(field => {
+    const raw = new TextDecoder('latin1').decode(field.value);
+    return group.memberIds.some(id => raw.includes(id));
+  });
+  const lyricObjectTemplate = findObjectForGroup(verseGroup);
+  const instrumentalObjectTemplate = findObjectForGroup(instrumentalGroup);
+  if (!lyricObjectTemplate || !instrumentalObjectTemplate) {
+    throw new Error('Die originalen Lyrics- oder Instrumentalfolien konnten nicht gefunden werden.');
+  }
+
+  const lyricMetaTemplate = metadataFields.find(field => {
+    const record = readGroupRecord(field);
+    return record?.name === 'Verse 1' && record.memberIds.some(id =>
+      new TextDecoder('latin1').decode(lyricObjectTemplate.value).includes(id)
+    );
+  });
+  const instrumentalMetaTemplate = metadataFields.find(field => {
+    const record = readGroupRecord(field);
+    return record?.name === 'Instrumental' && record.memberIds.some(id =>
+      new TextDecoder('latin1').decode(instrumentalObjectTemplate.value).includes(id)
+    );
+  });
+  if (!lyricMetaTemplate || !instrumentalMetaTemplate) {
+    throw new Error('Die Folien-Metadaten der Lyrics-Vorlage konnten nicht gelesen werden.');
+  }
+
+  const generated = [];
+  const groups = new Map();
+  const groupPrototypeByName = new Map(sourceGroups.map(group => [group.name.toLowerCase(), group.groupFields]));
+  const groupPrototype = verseGroup.groupFields;
+  // ProPresenter Group-Hotkeys verwenden die KeyCode-Enum-Werte.
+  // Nur die ausdrücklich gewünschten Gruppen bekommen einen Hotkey.
+  const groupHotkeys = { C1: 3, C2: 22, V1: 17, V2: 23, V3: 5, B1: 2, T1: 20 };
+
+  const makeColorMessage = color => encodeMessage([
+    { number: 1, wire: 5, value: new Uint8Array(new Float32Array([(Number(color?.[0]) || 0) / 255]).buffer) },
+    { number: 2, wire: 5, value: new Uint8Array(new Float32Array([(Number(color?.[1]) || 0) / 255]).buffer) },
+    { number: 3, wire: 5, value: new Uint8Array(new Float32Array([(Number(color?.[2]) || 0) / 255]).buffer) },
+    { number: 4, wire: 5, value: new Uint8Array(new Float32Array([1]).buffer) }
+  ]);
+
+  const makeGeneratedSlide = (slide, index) => {
+    const isInstrumental = Boolean(slide.instrumental);
+    const sourceMeta = isInstrumental ? instrumentalMetaTemplate : lyricMetaTemplate;
+    const sourceObject = isInstrumental ? instrumentalObjectTemplate : lyricObjectTemplate;
+    let objectBytes = sourceObject.value;
+
+    if (!isInstrumental) {
+      if (!String(slide.lyrics ?? '').trim()) {
+        throw new Error(`Folie ${index + 1} enthält keinen Lyrics-Text.`);
+      }
+      const replacements = [
+        { text: slide.lyrics ?? '' },
+        { text: slide.translation ?? '' },
+        { text: slide.lyrics ?? '' }
+      ];
+      const transformed = transformMessage(objectBytes, replacements);
+      if (!transformed.changed || replacements.length) {
+        throw new Error('Die drei Textbereiche der Lyrics-Vorlage konnten nicht vollständig befüllt werden.');
+      }
+      objectBytes = transformed.bytes;
+    }
+
+    const pairBytes = uuidRemapBytes([sourceMeta.original, encodeField({ ...sourceObject, value: objectBytes })]);
+    const pairFields = parseMessage(pairBytes);
+    const metaField = pairFields.find(field => field.number === 12);
+    const objectField = pairFields.find(field => field.number === 13);
+    if (!metaField || !objectField) throw new Error('Eine Lyrics-Folie konnte nicht vorbereitet werden.');
+
+    const groupName = isInstrumental ? 'Instrumental' : (slide.groupName || slide.groupCode || 'Verse 1');
+    const groupCode = isInstrumental ? 'I' : (slide.groupCode || groupName);
+    const groupKey = groupCode;
+    if (!groups.has(groupKey)) groups.set(groupKey, { id: crypto.randomUUID().toUpperCase() });
+    const groupId = groups.get(groupKey).id;
+    const sourceGroupPrototype = groupPrototypeByName.get(groupName.toLowerCase()) || groupPrototype;
+
+    const groupFields = sourceGroupPrototype
+      .filter(field => ![4, 5, 6].includes(field.number))
+      .map(field => {
+        if (field.number === 1) return { ...field, value: replaceUuidText(field.value, groupId) };
+        if (field.number === 2) return { ...field, value: new TextEncoder().encode(groupName) };
+        if (field.number === 3) return { ...field, value: makeColorMessage(slide.groupColor || [0, 0, 0]) };
+        return field;
+      });
+    const hotkeyCode = groupHotkeys[groupCode];
+    if (hotkeyCode !== undefined) {
+      groupFields.push({
+        number: 4,
+        wire: 2,
+        value: encodeMessage([{ number: 1, wire: 0, value: hotkeyCode }])
+      });
+    }
+    const groupMetadataBytes = encodeMessage(groupFields);
+    const nextMetaFields = parseMessage(metaField.value).map(field => field.number === 1
+      ? { ...field, value: groupMetadataBytes }
+      : field);
+    const nextMeta = { ...metaField, value: encodeMessage(nextMetaFields) };
+    return { meta: nextMeta, object: objectField, groupKey };
+  };
+
+  slides.forEach((slide, index) => generated.push(makeGeneratedSlide(slide, index)));
+  if (!slides.some(slide => slide.instrumental)) {
+    throw new Error('Die Instrumental-Folie am Ende fehlt. Bitte teile die Lyrics erneut auf.');
+  }
+
+  const groupedMetadata = new Map();
+  for (const item of generated) {
+    const itemMetaFields = parseMessage(item.meta.value);
+    const memberFields = itemMetaFields.filter(field => field.number === 2);
+    if (!groupedMetadata.has(item.groupKey)) {
+      groupedMetadata.set(item.groupKey, {
+        meta: item.meta,
+        fields: itemMetaFields.filter(field => field.number !== 2),
+        members: [...memberFields]
+      });
+    } else {
+      groupedMetadata.get(item.groupKey).members.push(...memberFields);
+    }
+  }
+  const groupMetadata = [...groupedMetadata.values()].map(group => ({
+    ...group.meta,
+    value: encodeMessage([...group.fields, ...group.members])
+  }));
+
+  // Die vorhandene Präsentation enthält eine Arrangement-Liste, die pro
+  // Folie auf die jeweilige Gruppen-UUID verweist. Diese Referenzen müssen
+  // zu den neu erzeugten Gruppen passen, sonst bleibt das alte Song-Arrangement zurück.
+  const arrangementTemplate = baseFields.find(field => field.number === 11);
+  const updatedArrangement = arrangementTemplate ? {
+    ...arrangementTemplate,
+    value: encodeMessage([
+      ...parseMessage(arrangementTemplate.value).filter(field => field.number !== 3),
+      ...generated.map(item => ({
+        number: 3,
+        wire: 2,
+        value: encodeMessage([{
+          number: 1,
+          wire: 2,
+          value: new TextEncoder().encode(groups.get(item.groupKey).id)
+        }])
+      }))
+    ])
+  } : null;
+
+  const outputFields = [];
+  let insertedSlides = false;
+  for (const field of baseFields) {
+    if (field.number === 12 || field.number === 13) {
+      if (!insertedSlides) {
+        outputFields.push(...groupMetadata);
+        outputFields.push(...generated.map(item => item.object));
+        insertedSlides = true;
+      }
+      continue;
+    }
+    if (field.number === 3 && presentationTitle.trim()) {
+      outputFields.push({ ...field, value: new TextEncoder().encode(presentationTitle.trim()) });
+    } else if (field.number === 11 && updatedArrangement) {
+      outputFields.push(updatedArrangement);
+    } else {
+      outputFields.push(field);
+    }
+  }
+  if (!insertedSlides) throw new Error('Die Lyrics-Vorlage enthält keine Folienposition.');
   return encodeMessage(outputFields);
 }
