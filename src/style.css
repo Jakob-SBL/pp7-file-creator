@@ -396,7 +396,7 @@
 }
 
 .lyrics-preview-translation {
-  font-size: clamp(9px, 1.5cqi, 13px);
+  font-size: clamp(9px, 1.6cqi, 14px);
   line-height: 1.12;
   white-space: pre-wrap;
   overflow-wrap: normal;
