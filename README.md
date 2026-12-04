@@ -45,3 +45,15 @@ Die Bibelstellen- und Zitatvorschau orientiert sich an der originalen ProPresent
 - `src/style.css`: App-Oberfläche und Theme-orientierte Vorschau.
 - `themes/`: vorhandene `.protheme`-Dateien.
 - `templates/`: zugehörige native `.pro`-Vorlagen.
+
+
+## Lyrics-Editor – aktuelle Anpassungen
+
+- Die Lyrics-Vorschau verwendet eine responsive Schriftgröße, damit übliche Zeilen bis 44 Zeichen möglichst in einer Zeile dargestellt werden; die Übersetzung bleibt kleiner.
+- Das Gruppen-Dropdown steht in der Kopfzeile auf gleicher Höhe wie die Foliennummer.
+- Bei der automatisch ergänzten Instrumental-Folie wird kein Gruppen-Dropdown angezeigt.
+- Gelöschte Lyrics-Folien können innerhalb von 10 Sekunden über „Rückgängig“ wiederhergestellt werden.
+
+### Hinweis zur Instrumental-Transition
+
+Die bisherige Exportlogik hat einen Transition-Datensatz innerhalb der Cue-/Media-Aktionsdaten verändert. Laut der offiziellen ProPresenter-Dokumentation sind Media- und Slide-Layer-Transitions getrennte Ebenen. Die What-A-God-Vorlage enthält bereits einen eigenen Slide-Transition-Marker auf der Instrumental-Folie; dieser wird jetzt unverändert erhalten, statt eine Media-Cue-Transition zu manipulieren. Die tatsächliche Dissolve-Dauer wird dadurch jedoch noch nicht zweifelsfrei gesetzt. Für eine sichere, slide-spezifische 1-Sekunden-Dissolve-Kodierung benötigen wir eine von ProPresenter selbst exportierte Referenzdatei, in der genau diese Transition manuell auf einer einzelnen Folie gesetzt wurde.

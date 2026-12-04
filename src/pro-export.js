@@ -82,44 +82,21 @@ function encodeMessage(fields) {
 }
 
 /**
- * Stellt die native Instrumental-Überblendung explizit sicher.
- * In der gelieferten What-A-God-Vorlage liegt der Cue-Transition-Datensatz
- * im Slide-Objekt unter Feldpfad 10 -> 23 -> 2 -> 5. Die Dauer ist dort ein
- * fixed64-Double und das Aktivierungsflag liegt auf Feld 6 des Feldes 10.
- * Wir ändern nur diese beiden Werte und erhalten alle übrigen PP7-Felder.
+ * Die What-A-God-Vorlage enthält bereits einen Slide-Layer-Transition-Marker
+ * am Instrumental-Slide (Slide-Objekt, Feld 8). Die Cue-Daten unter Feld 10
+ * beschreiben dagegen Media-/Cue-Aktionen und sind nicht die Folien-Transition.
+ * Deshalb wird der originale Slide-Transition-Marker unverändert übernommen;
+ * die Media-Cue-Transition darf nicht als Ersatz manipuliert werden.
  */
-function ensureInstrumentalDissolve(objectBytes) {
-  const objectFields = parseMessage(objectBytes);
-  const transitionContainer = objectFields.find(field => field.number === 10 && field.wire === 2);
-  if (!transitionContainer) throw new Error('Die Instrumental-Transition fehlt in der ProPresenter-Vorlage.');
-  const containerFields = parseMessage(transitionContainer.value);
-  const transitionList = containerFields.find(field => field.number === 23 && field.wire === 2);
-  if (!transitionList) throw new Error('Der Instrumental-Transition-Datensatz konnte nicht gefunden werden.');
-  const listFields = parseMessage(transitionList.value);
-  const transitionItem = listFields.find(field => field.number === 2 && field.wire === 2);
-  if (!transitionItem) throw new Error('Der Instrumental-Transition-Eintrag fehlt.');
-  const itemFields = parseMessage(transitionItem.value);
-  const timing = itemFields.find(field => field.number === 5 && field.wire === 2);
-  if (!timing) throw new Error('Die Dauer der Instrumental-Transition fehlt.');
-  const timingFields = parseMessage(timing.value);
-  const typeField = timingFields.find(field => field.number === 3 && field.wire === 2);
-  const typeText = typeField ? new TextDecoder().decode(parseMessage(typeField.value).find(field => field.number === 3)?.value || new Uint8Array()) : '';
-  if (!/dissolve/i.test(typeText)) throw new Error('Die Instrumental-Transition ist keine Dissolve-Überblendung.');
-  const durationField = timingFields.find(field => field.number === 1 && field.wire === 1);
-  if (!durationField) throw new Error('Die Dauer der Instrumental-Transition hat ein unbekanntes Format.');
-  const durationBytes = new Uint8Array(8);
-  new DataView(durationBytes.buffer).setFloat64(0, 1, true);
-  const nextTiming = { ...timing, value: encodeMessage(timingFields.map(field => field === durationField ? { ...field, value: durationBytes } : field)) };
-  const nextItem = { ...transitionItem, value: encodeMessage(itemFields.map(field => field === timing ? nextTiming : field)) };
-  const nextList = { ...transitionList, value: encodeMessage(listFields.map(field => field === transitionItem ? nextItem : field)) };
-  const nextContainerFields = containerFields.map(field => {
-    if (field.number === 6 && field.wire === 0) return { ...field, value: 1 };
-    if (field === transitionList) return nextList;
-    return field;
-  });
-  if (!nextContainerFields.some(field => field.number === 6 && field.wire === 0)) nextContainerFields.push({ number: 6, wire: 0, value: 1 });
-  const nextContainer = { ...transitionContainer, value: encodeMessage(nextContainerFields) };
-  return encodeMessage(objectFields.map(field => field === transitionContainer ? nextContainer : field));
+function preserveInstrumentalSlideTransition(objectBytes) {
+  const fields = parseMessage(objectBytes);
+  const slideTransition = fields.find(field => field.number === 8 && field.wire === 2);
+  if (!slideTransition) throw new Error('Der Slide-Transition-Marker der Instrumental-Folie fehlt in der Vorlage.');
+  const transitionFields = parseMessage(slideTransition.value);
+  if (!transitionFields.some(field => field.number === 1 && field.wire === 0 && field.value !== 0)) {
+    throw new Error('Die Instrumental-Vorlage enthält keine aktive Slide-Transition.');
+  }
+  return objectBytes;
 }
 
 function replaceUuidText(bytes, uuid) {
@@ -531,7 +508,7 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
     const isInstrumental = Boolean(slide.instrumental);
     const sourceMeta = isInstrumental ? instrumentalMetaTemplate : lyricMetaTemplate;
     const sourceObject = isInstrumental ? instrumentalObjectTemplate : lyricObjectTemplate;
-    let objectBytes = isInstrumental ? ensureInstrumentalDissolve(sourceObject.value) : sourceObject.value;
+    let objectBytes = isInstrumental ? preserveInstrumentalSlideTransition(sourceObject.value) : sourceObject.value;
 
     if (!isInstrumental) {
       if (!String(slide.lyrics ?? '').trim()) {

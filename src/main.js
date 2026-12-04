@@ -130,6 +130,8 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'
 const labelFor = slide => slide.type === 'bible' ? 'Bibelstelle' : slide.type === 'baptism' ? 'Taufe' : slide.type === 'quote' ? 'Zitat' : 'Punkt';
 let pastedUnderlines = [];
 let customLyricsGroups = [];
+let pendingLyricsDeletion = null;
+let lyricsUndoTimer = null;
 const getLyricsGroups = () => [...LYRICS_GROUPS, ...customLyricsGroups].sort((a, b) => a.name.localeCompare(b.name, 'de'));
 const groupColorHex = color => '#' + color.map(value => Math.round(value).toString(16).padStart(2, '0')).join('');
 
@@ -548,14 +550,10 @@ function renderLyricsSlides() {
       <article class="lyrics-slide-card" data-lyrics-index="${index}">
         <div class="lyrics-slide-card-heading">
           <strong>Folie ${index + 1}${slide.instrumental ? ' · Instrumental' : ''}</strong>
+          ${slide.instrumental ? '' : `<label class="lyrics-preview-group-label"><span>Groups</span><select class="lyrics-group-select">${options.filter(group => group.code !== 'INSTRUMENTAL' && group.name !== 'Instrumental').map(group => `<option value="${escapeHtml(group.code)}" ${slide.groupCode === group.code ? 'selected' : ''}>${escapeHtml(group.name)}</option>`).join('')}</select></label>`}
         </div>
         <div class="lyrics-slide-layout">
           <div class="lyrics-preview-column">
-            <label class="lyrics-preview-group-label">Gruppe
-              <select class="lyrics-group-select" ${slide.instrumental ? 'disabled' : ''}>
-                ${options.filter(group => group.code !== 'INSTRUMENTAL' && group.name !== 'Instrumental').map(group => `<option value="${escapeHtml(group.code)}" ${slide.groupCode === group.code ? 'selected' : ''}>${escapeHtml(group.name)}</option>`).join('')}
-              </select>
-            </label>
             <div class="lyrics-preview-frame" style="--lyrics-group-color:rgb(${(slide.groupColor || [100,100,100]).join(',')})"><div class="lyrics-slide-preview">${renderLyricsPreview(slide)}</div></div>
           </div>
           <div class="lyrics-slide-fields">
@@ -571,6 +569,22 @@ function renderLyricsSlides() {
       </article>`;
   }).join('');
 
+  if (pendingLyricsDeletion) {
+    const placeholder = `<div class="undo-placeholder lyrics-undo-placeholder"><div><strong>Folie gelöscht</strong><span>Du kannst diese Folie innerhalb von 10 Sekunden wiederherstellen.</span></div><button type="button" class="undo-delete lyrics-undo-delete">Rückgängig</button></div>`;
+    const cards = [...list.children];
+    cards.splice(Math.min(pendingLyricsDeletion.index, cards.length), 0, Object.assign(document.createElement('div'), { innerHTML: placeholder }).firstElementChild);
+    list.replaceChildren(...cards);
+    list.querySelector('.lyrics-undo-delete')?.addEventListener('click', () => {
+      if (!pendingLyricsDeletion) return;
+      clearTimeout(lyricsUndoTimer);
+      lyricsSlides.splice(Math.min(pendingLyricsDeletion.index, lyricsSlides.length), 0, pendingLyricsDeletion.slide);
+      pendingLyricsDeletion = null;
+      renderLyricsSlides();
+      $('lyrics-slide-count').textContent = `${lyricsSlides.length - 1} Textfolien + 1 Instrumental-Folie`;
+      $('lyrics-export-actions').hidden = false;
+    });
+  }
+
   list.querySelectorAll('.lyrics-slide-card').forEach(card => {
     const index = Number(card.dataset.lyricsIndex);
     const slide = lyricsSlides[index];
@@ -582,7 +596,8 @@ function renderLyricsSlides() {
       warning.textContent = longLines.length ? 'Achtung: Eine oder mehrere Zeilen enthalten eventuell zu viel Text.' : '';
       warning.hidden = !longLines.length;
     };
-    card.querySelector('.lyrics-group-select').addEventListener('change', event => {
+    const groupSelect = card.querySelector('.lyrics-group-select');
+    groupSelect?.addEventListener('change', event => {
       const group = getLyricsGroups().find(item => item.code === event.target.value);
       if (group) { Object.assign(slide, { groupCode: group.code, groupName: group.name, groupColor: group.color }); card.querySelector('.lyrics-preview-frame').style.setProperty('--lyrics-group-color', `rgb(${group.color.join(',')})`); }
     });
@@ -602,7 +617,11 @@ function renderLyricsSlides() {
       $('lyrics-slide-count').textContent = `${lyricsSlides.length - 1} Textfolien + 1 Instrumental-Folie`;
     });
     card.querySelector('.lyrics-delete').addEventListener('click', () => {
+      if (pendingLyricsDeletion) pendingLyricsDeletion = null;
+      if (lyricsUndoTimer) clearTimeout(lyricsUndoTimer);
+      pendingLyricsDeletion = { slide: { ...slide }, index };
       lyricsSlides.splice(index, 1);
+      lyricsUndoTimer = setTimeout(() => { pendingLyricsDeletion = null; renderLyricsSlides(); }, 10000);
       renderLyricsSlides();
       $('lyrics-slide-count').textContent = `${Math.max(0, lyricsSlides.length - 1)} Textfolien + ${lyricsSlides.some(item => item.instrumental) ? 1 : 0} Instrumental-Folie`;
       $('lyrics-export-actions').hidden = lyricsSlides.length === 0;

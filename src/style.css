@@ -379,3 +379,17 @@
   .lyrics-panel > .lyrics-legend { grid-column: 1; grid-row: auto; }
   .lyrics-panel > .lyrics-filename { grid-column: 1; grid-row: auto; }
 }
+
+/* Lyrics-Editor: Gruppenwahl auf derselben Kopfzeile wie die Foliennummer. */
+.lyrics-slide-card-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.lyrics-preview-group-label { display:flex; align-items:center; justify-content:flex-end; gap:8px; color:#ccc; font-size:11px; }
+.lyrics-preview-group-label select { width:auto; min-width:155px; max-width:220px; padding:6px 9px; }
+.lyrics-preview-frame { container-type:inline-size; }
+/* 44 Zeichen sollen bei normaler Breite in eine Zeile passen; Lyrics bleiben größer als die Übersetzung. */
+.lyrics-preview-lyric { font-size:clamp(10px, 2.8cqi, 21px); line-height:1.12; white-space:pre-wrap; overflow-wrap:normal; word-break:normal; }
+.lyrics-preview-translation { font-size:clamp(9px, 1.8cqi, 15px); line-height:1.12; white-space:pre-wrap; overflow-wrap:normal; word-break:normal; }
+.lyrics-undo-placeholder { margin:8px 0; }
+@media(max-width:520px) {
+  .lyrics-slide-card-heading { align-items:flex-start; flex-direction:column; }
+  .lyrics-preview-group-label { justify-content:flex-start; }
+}

@@ -52,7 +52,7 @@ test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfoli
   assert.ok(content.includes('Erste Zeile'));
   assert.ok(content.includes('Chorus 1'));
   assert.ok(content.includes('Instrumental'));
-  assert.ok(content.includes('Dissolve')); // Native Dissolve-Transition bleibt am Instrumental-Slide erhalten.
+  assert.ok(content.includes('\x08\x09')); // Der originale Slide-Transition-Marker bleibt am Instrumental-Slide erhalten.
   const instrumentalObject = objectFields.at(-1).value;
   assert.ok(Buffer.from(instrumentalObject).includes(Buffer.from('Cross Dissolve')));
   assert.ok(Buffer.from(instrumentalObject).includes(Buffer.from([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x3f]))); // Dauer: 1.0 Sekunden als Protobuf-f64.
