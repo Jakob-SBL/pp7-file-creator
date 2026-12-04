@@ -149,14 +149,14 @@ function rtfText(value, superscriptVerseNumbers = false, underlineRanges = []) {
   return result;
 }
 
-function replaceRtfBody(rtfBytes, value, superscriptVerseNumbers = false, underlineRanges = []) {
+function replaceRtfBody(rtfBytes, value, superscriptVerseNumbers = false, underlineRanges = [], displayCaps = false) {
   const rtf = new TextDecoder('latin1').decode(rtfBytes);
   const bodyStart = rtf.indexOf('\\cf2 ');
   const bodyEnd = rtf.lastIndexOf('}');
   if (bodyStart < 0 || bodyEnd <= bodyStart) throw new Error('Textbereich in der PP7-Vorlage wurde nicht erkannt.');
   const prefix = rtf.slice(0, bodyStart + '\\cf2 '.length);
   const suffix = rtf.slice(bodyEnd);
-  const replacement = prefix + rtfText(value, superscriptVerseNumbers, underlineRanges) + suffix;
+  const replacement = prefix + (displayCaps ? '\\caps ' : '') + rtfText(value, superscriptVerseNumbers, underlineRanges) + suffix;
   return new TextEncoder().encode(replacement);
 }
 
@@ -174,7 +174,7 @@ function transformMessage(bytes, replacements) {
       const replacement = replacements.shift();
       if (!replacement) return field;
       changed = true;
-      return {   ...field,   value: replaceRtfBody(     field.value,     replacement.text,     replacement.superscriptVerseNumbers,     replacement.underlineRanges || []   ) };
+      return {   ...field,   value: replaceRtfBody(     field.value,     replacement.text,     replacement.superscriptVerseNumbers,     replacement.underlineRanges || [],     replacement.displayCaps || false   ) };
     }
     const nested = transformMessage(field.value, replacements);
     if (nested.changed) {
@@ -497,7 +497,7 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
         throw new Error(`Folie ${index + 1} enthält keinen Lyrics-Text.`);
       }
       const replacements = [
-        { text: slide.lyrics ?? '' },
+        { text: slide.lyrics ?? '', displayCaps: true },
         { text: slide.translation ?? '' },
         { text: slide.lyrics ?? '' }
       ];

@@ -26,8 +26,8 @@ export const LYRICS_GROUPS = [
 
 const GROUP_BY_CODE = new Map(LYRICS_GROUPS.map(group => [group.code.toLowerCase(), group]));
 
-function describeGroup(code) {
-  const known = GROUP_BY_CODE.get(code.toLowerCase());
+function describeGroup(code, availableGroups = LYRICS_GROUPS) {
+  const known = availableGroups.find(group => group.code.toLowerCase() === code.toLowerCase());
   if (known) return known;
   const match = code.match(/^(PrC|PoC|LC|C|V|B|T)(\d+)?([a-z]?)$/i);
   if (!match) return { code, name: code, color: [0, 0, 0] };
@@ -35,7 +35,7 @@ function describeGroup(code) {
   const [, prefix, number = '', suffix = ''] = match;
   const normalizedPrefix = prefix.toLowerCase();
   const names = { c: 'Chorus', v: 'Verse', b: 'Bridge', prc: 'Prechorus', poc: 'Postchorus', t: 'Tag' };
-  const base = GROUP_BY_CODE.get(`${prefix}${number}`.toLowerCase());
+  const base = availableGroups.find(group => group.code.toLowerCase() === `${prefix}${number}`.toLowerCase());
   return {
     code,
     name: `${names[normalizedPrefix]} ${number}${suffix}`,
@@ -55,11 +55,11 @@ function splitParagraphs(value) {
  * Zerlegt Lyrics in Folien mit maximal zwei Zeilen. Gruppenpräfixe am
  * Zeilenanfang werden entfernt und gelten ab dieser Folie bis zum nächsten Präfix.
  */
-export function parseLyrics(lyricsText, translationText = '') {
+export function parseLyrics(lyricsText, translationText = '', availableGroups = LYRICS_GROUPS) {
   const paragraphs = splitParagraphs(lyricsText);
   const translationParagraphs = splitParagraphs(translationText);
   const slides = [];
-  let currentGroup = GROUP_BY_CODE.get('v1');
+  let currentGroup = availableGroups.find(group => group.code.toLowerCase() === 'v1') || LYRICS_GROUPS.find(group => group.code === 'V1');
 
   for (const paragraph of paragraphs) {
     let currentLines = [];
@@ -77,12 +77,13 @@ export function parseLyrics(lyricsText, translationText = '') {
     };
 
     for (const rawLine of paragraph) {
-      const marker = rawLine.match(/^(LC|PoC\d+|PrC\d+|C\d+|V\d+[a-z]?|B\d+|T\d+|I)\s*[-–—:]\s*/i);
+      const knownCodes = availableGroups.map(group => group.code).sort((a, b) => b.length - a.length).map(code => code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+      const marker = rawLine.match(new RegExp(`^(${knownCodes})(?:\\s*[-–—:]\\s*|\\s+)`, 'i')) || rawLine.match(/^(LC|PoC\d+|PrC\d+|C\d+|V\d+[a-z]?|B\d+|T\d+|I)(?:\s*[-–—:]\s*|\s+)/i);
       if (marker) {
         // Ein neuer Gruppenmarker beginnt immer eine neue Folie, auch wenn
         // er versehentlich in der zweiten Zeile eines Absatzes steht.
         pushSlide();
-        currentGroup = describeGroup(marker[1]);
+        currentGroup = describeGroup(marker[1], availableGroups);
       }
       const line = marker ? rawLine.slice(marker[0].length).trim() : rawLine;
       if (!line) continue;

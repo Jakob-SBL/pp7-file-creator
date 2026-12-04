@@ -41,3 +41,20 @@ test('erkennt erweiterte Gruppen wie V2b und beginnt bei einem neuen Kürzel ein
   assert.equal(slides[2].groupName, 'Verse 2b');
   assert.deepEqual(slides[2].groupColor, LYRICS_GROUPS.find(group => group.code === 'V2').color);
 });
+
+
+test('erkennt Gruppenpräfixe auch ohne Bindestrich und entfernt sie aus dem Folientext', () => {
+  const slides = parseLyrics('V1 First verse line\nSecond line\n\nC1 - Chorus line\nSecond chorus line');
+  assert.equal(slides[0].groupCode, 'V1');
+  assert.equal(slides[0].lyrics, 'First verse line\nSecond line');
+  assert.equal(slides[1].groupCode, 'C1');
+  assert.equal(slides[1].lyrics, 'Chorus line\nSecond chorus line');
+});
+
+test('erkennt benutzerdefinierte Gruppen-Kürzel', () => {
+  const customGroups = [...LYRICS_GROUPS, { code: 'R1', name: 'Refrain', color: [10, 20, 30] }];
+  const slides = parseLyrics('R1 Erste Zeile\nZweite Zeile', '', customGroups);
+  assert.equal(slides[0].groupCode, 'R1');
+  assert.equal(slides[0].groupName, 'Refrain');
+  assert.deepEqual(slides[0].groupColor, [10, 20, 30]);
+});

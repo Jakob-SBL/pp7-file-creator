@@ -48,6 +48,7 @@ test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfoli
   assert.equal(objectFields.length, 3);
   assert.equal(groupFields.length, 3);
   assert.ok(content.includes('First lyric line'));
+  assert.ok(content.includes('\\caps First lyric line')); // Anzeige in Versalien, gespeicherter Text bleibt unverändert.
   assert.ok(content.includes('Erste Zeile'));
   assert.ok(content.includes('Chorus 1'));
   assert.ok(content.includes('Instrumental'));
