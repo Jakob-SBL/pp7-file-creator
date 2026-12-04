@@ -388,7 +388,7 @@
 
 /* Schriftgrößen der Folienvorschau */
 .lyrics-preview-lyric {
-  font-size: clamp(9px, 1.8cqi, 15px);
+  font-size: clamp(9px, 1.8cqi, 18px);
   line-height: 1.12;
   white-space: pre-wrap;
   overflow-wrap: normal;
