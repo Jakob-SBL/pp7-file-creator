@@ -21,7 +21,6 @@ export const LYRICS_GROUPS = [
   { code: 'T2', name: 'Tag 2', color: [0, 0, 0] },
   { code: 'T3', name: 'Tag 3', color: [0, 0, 0] },
   { code: 'T4', name: 'Tag 4', color: [0, 0, 0] },
-  { code: 'I', name: 'Instrumental', color: [0, 0, 0] }
 ];
 
 const GROUP_BY_CODE = new Map(LYRICS_GROUPS.map(group => [group.code.toLowerCase(), group]));
@@ -78,7 +77,7 @@ export function parseLyrics(lyricsText, translationText = '', availableGroups = 
 
     for (const rawLine of paragraph) {
       const knownCodes = availableGroups.map(group => group.code).sort((a, b) => b.length - a.length).map(code => code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-      const marker = rawLine.match(new RegExp(`^(${knownCodes})(?:\\s*[-–—:]\\s*|\\s+)`, 'i')) || rawLine.match(/^(LC|PoC\d+|PrC\d+|C\d+|V\d+[a-z]?|B\d+|T\d+|I)(?:\s*[-–—:]\s*|\s+)/i);
+      const marker = rawLine.match(new RegExp(`^(${knownCodes})(?:\\s*[-–—:]\\s*|\\s+)`, 'i')) || rawLine.match(/^(LC|PoC\d+|PrC\d+|C\d+|V\d+[a-z]?|B\d+|T\d+)(?:\s*[-–—:]\s*|\s+)/i);
       if (marker) {
         // Ein neuer Gruppenmarker beginnt immer eine neue Folie, auch wenn
         // er versehentlich in der zweiten Zeile eines Absatzes steht.
@@ -105,7 +104,7 @@ export function parseLyrics(lyricsText, translationText = '', availableGroups = 
     id: `lyrics-${slides.length + 1}`,
     lyrics: '',
     translation: '',
-    groupCode: 'I',
+    groupCode: 'INSTRUMENTAL',
     groupName: 'Instrumental',
     groupColor: [0, 0, 0],
     instrumental: true,

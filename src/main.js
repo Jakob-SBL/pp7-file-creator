@@ -24,7 +24,7 @@ app.innerHTML = `
       </div>
 
       <div class="lyrics-legend" aria-label="Gruppen-Kürzel">
-        <div class="lyrics-legend-heading"><strong>Gruppen-Kürzel</strong><button type="button" class="secondary compact-button" id="add-lyrics-group">+ Neue Gruppe</button></div>
+        <div class="lyrics-legend-heading"><strong>Groups</strong><button type="button" class="secondary compact-button" id="add-lyrics-group">+ Neue Gruppe</button></div>
         <div class="lyrics-legend-grid" id="lyrics-legend-grid"></div>
         <div class="lyrics-group-form" id="lyrics-group-form" hidden>
           <label>Gruppenname<input id="new-group-name" type="text" placeholder="z. B. Refrain"></label>
@@ -68,7 +68,7 @@ Second chorus line"
 
         <div class="lyrics-input-column">
           <label for="lyrics-translation">
-            Übersetzung
+            Übersetzung (optional)
           </label>
           <textarea
             id="lyrics-translation"
@@ -468,10 +468,19 @@ translationTextarea.addEventListener('scroll', () => {
 function renderLyricsLegend() {
   const grid = $('lyrics-legend-grid');
   if (!grid) return;
-  const groups = getLyricsGroups();
+  const groups = getLyricsGroups().filter(group => group.code.toUpperCase() !== 'I' && group.name.toLowerCase() !== 'instrumental');
   const splitAt = Math.ceil(groups.length / 2);
-  grid.innerHTML = groups.map(group => `<span><i class="lyrics-legend-swatch" style="background:rgb(${group.color.join(',')})"></i><b>${escapeHtml(group.name)}</b><code>${escapeHtml(group.code)}</code></span>`).join('');
+  grid.innerHTML = groups.map(group => `<span><i class="lyrics-legend-swatch" style="background:rgb(${group.color.join(',')})"></i><b>${escapeHtml(group.name)}</b><code>${escapeHtml(group.code)}</code>${customLyricsGroups.includes(group) ? `<button type="button" class="remove-lyrics-group" data-group-code="${escapeHtml(group.code)}" aria-label="Gruppe ${escapeHtml(group.name)} löschen">×</button>` : ''}</span>`).join('');
   grid.style.gridTemplateRows = `repeat(${splitAt}, auto)`;
+  grid.querySelectorAll('.remove-lyrics-group').forEach(button => button.addEventListener('click', () => {
+    const code = button.dataset.groupCode;
+    customLyricsGroups = customLyricsGroups.filter(group => group.code !== code);
+    renderLyricsLegend();
+    if (lyricsSlides.length) {
+      lyricsSlides.forEach(slide => { if (slide.groupCode === code) { const fallback = getLyricsGroups().find(group => group.code === 'V1') || LYRICS_GROUPS[0]; Object.assign(slide, { groupCode: fallback.code, groupName: fallback.name, groupColor: fallback.color }); } });
+      renderLyricsSlides();
+    }
+  }));
 }
 renderLyricsLegend();
 $('add-lyrics-group')?.addEventListener('click', () => { $('lyrics-group-form').hidden = !$('lyrics-group-form').hidden; });
@@ -480,6 +489,7 @@ $('save-lyrics-group')?.addEventListener('click', () => {
   const code = $('new-group-code').value.trim();
   const hex = $('new-group-color').value;
   if (!name || !code) { $('new-group-name').focus(); return; }
+  if (code.toUpperCase() === 'I') { $('new-group-code').setCustomValidity('Das Kürzel I ist für die automatisch angefügte Instrumental-Folie reserviert.'); $('new-group-code').reportValidity(); return; }
   if (getLyricsGroups().some(group => group.code.toLowerCase() === code.toLowerCase())) {
     $('new-group-code').setCustomValidity('Dieses Kürzel ist bereits vergeben.');
     $('new-group-code').reportValidity();
@@ -488,6 +498,7 @@ $('save-lyrics-group')?.addEventListener('click', () => {
   $('new-group-code').setCustomValidity('');
   const color = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
   customLyricsGroups.push({ name, code, color });
+  customLyricsGroups.sort((a, b) => a.name.localeCompare(b.name, 'de')); 
   renderLyricsLegend();
   if (lyricsSlides.length) renderLyricsSlides();
   $('new-group-name').value = '';
@@ -520,9 +531,9 @@ if (splitLyricsButton) {
 }
 
 function renderLyricsPreview(slide) {
-  if (slide.instrumental) return '<div class="lyrics-preview-pair"><div class="lyrics-preview-lyric">INSTRUMENTAL</div></div>';
-  const lyricLines = String(slide.lyrics || '').split('\\n');
-  const translationLines = String(slide.translation || '').split('\\n');
+  if (slide.instrumental) return '';
+  const lyricLines = String(slide.lyrics || '').replace(/\r\n?/g, '\n').split('\n');
+  const translationLines = String(slide.translation || '').replace(/\r\n?/g, '\n').split('\n');
   return lyricLines.map((line, index) => `<div class="lyrics-preview-pair"><div class="lyrics-preview-lyric">${escapeHtml(line)}</div><div class="lyrics-preview-translation">${escapeHtml(translationLines[index] || '')}</div></div>`).join('');
 }
 
@@ -537,14 +548,16 @@ function renderLyricsSlides() {
       <article class="lyrics-slide-card" data-lyrics-index="${index}">
         <div class="lyrics-slide-card-heading">
           <strong>Folie ${index + 1}${slide.instrumental ? ' · Instrumental' : ''}</strong>
-          <label>Gruppe
-            <select class="lyrics-group-select" ${slide.instrumental ? 'disabled' : ''}>
-              ${options.map(group => `<option value="${escapeHtml(group.code)}" ${slide.groupCode === group.code ? 'selected' : ''}>${escapeHtml(group.name)}</option>`).join('')}
-            </select>
-          </label>
         </div>
         <div class="lyrics-slide-layout">
-          <div class="lyrics-slide-preview">${renderLyricsPreview(slide)}</div>
+          <div class="lyrics-preview-column">
+            <label class="lyrics-preview-group-label">Gruppe
+              <select class="lyrics-group-select" ${slide.instrumental ? 'disabled' : ''}>
+                ${options.filter(group => group.code !== 'INSTRUMENTAL' && group.name !== 'Instrumental').map(group => `<option value="${escapeHtml(group.code)}" ${slide.groupCode === group.code ? 'selected' : ''}>${escapeHtml(group.name)}</option>`).join('')}
+              </select>
+            </label>
+            <div class="lyrics-preview-frame" style="--lyrics-group-color:rgb(${(slide.groupColor || [100,100,100]).join(',')})"><div class="lyrics-slide-preview">${renderLyricsPreview(slide)}</div></div>
+          </div>
           <div class="lyrics-slide-fields">
             <label>Lyrics<textarea class="lyrics-slide-original" ${slide.instrumental ? 'disabled' : ''}>${escapeHtml(slide.lyrics)}</textarea></label>
             <label>Übersetzung (optional)<textarea class="lyrics-slide-translation" ${slide.instrumental ? 'disabled' : ''}>${escapeHtml(slide.translation)}</textarea></label>
@@ -566,14 +579,12 @@ function renderLyricsSlides() {
     const warning = card.querySelector('.lyrics-slide-warning');
     const updateWarning = () => {
       const longLines = slide.lyrics.split('\n').filter(line => line.length > 44);
-      warning.textContent = longLines.length
-        ? `Achtung: ${longLines.length === 1 ? 'Eine Lyrics-Zeile ist' : `${longLines.length} Lyrics-Zeilen sind`} länger als 44 Zeichen.`
-        : '';
+      warning.textContent = longLines.length ? 'Achtung: Eine oder mehrere Zeilen enthalten eventuell zu viel Text.' : '';
       warning.hidden = !longLines.length;
     };
     card.querySelector('.lyrics-group-select').addEventListener('change', event => {
       const group = getLyricsGroups().find(item => item.code === event.target.value);
-      if (group) Object.assign(slide, { groupCode: group.code, groupName: group.name, groupColor: group.color });
+      if (group) { Object.assign(slide, { groupCode: group.code, groupName: group.name, groupColor: group.color }); card.querySelector('.lyrics-preview-frame').style.setProperty('--lyrics-group-color', `rgb(${group.color.join(',')})`); }
     });
     originalField.addEventListener('input', event => {
       slide.lyrics = event.target.value;

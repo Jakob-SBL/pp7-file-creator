@@ -15,7 +15,7 @@ test('teilt Lyrics anhand leerer Absätze auf und übernimmt Gruppen bis zum nä
   assert.equal(slides[1].groupCode, 'V1');
   assert.equal(slides[2].groupCode, 'C1');
   assert.equal(slides[2].lyrics, 'Chorus line\nSecond chorus line');
-  assert.equal(slides[3].groupCode, 'I');
+  assert.equal(slides[3].groupCode, 'INSTRUMENTAL');
   assert.equal(slides[3].fadeInSeconds, 1);
 });
 
@@ -57,4 +57,12 @@ test('erkennt benutzerdefinierte Gruppen-Kürzel', () => {
   assert.equal(slides[0].groupCode, 'R1');
   assert.equal(slides[0].groupName, 'Refrain');
   assert.deepEqual(slides[0].groupColor, [10, 20, 30]);
+});
+
+
+test('interpretiert ein einzelnes I am Zeilenanfang nicht als Instrumental-Gruppe', () => {
+  const slides = parseLyrics('V1 First line\nI still have it all\n');
+  assert.equal(slides[0].lyrics, 'First line\nI still have it all');
+  assert.equal(slides[0].groupCode, 'V1');
+  assert.equal(slides.at(-1).instrumental, true);
 });
