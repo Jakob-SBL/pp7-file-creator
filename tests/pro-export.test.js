@@ -150,6 +150,33 @@ test('weist jeder Punktfolie eine eigene Gruppe zu und fasst geteilte Bibelstell
 });
 
 
+test('hält wiederholte Bibelstellen an ihrer jeweiligen Position im Ablauf', () => {
+  const slides = [
+    { type: 'bible', content: '1Der erste Text.', reference: 'Johannes 1, 11 (LUT)' },
+    { type: 'point', content: 'Ein Stichpunkt dazwischen' },
+    { type: 'bible', content: '1Der zweite Text.', reference: 'Johannes 1, 11 (LUT)' }
+  ];
+  const output = createNativePresentation(slides, { bible: bibleTemplate, point: pointTemplate });
+  const fields = rootFields(output);
+  const metadata = fields.filter(field => field.number === 12);
+  const groupNames = metadata.map(meta => {
+    const group = rootFields(meta.value).find(field => field.number === 1);
+    const name = rootFields(group.value).find(field => field.number === 2);
+    return new TextDecoder().decode(name.value);
+  });
+  assert.deepEqual(groupNames, ['Johannes 1, 11 (LUT)', 'Punkt', 'Johannes 1, 11 (LUT)']);
+
+  const groupIds = metadata.map(meta => {
+    const group = rootFields(meta.value).find(field => field.number === 1);
+    const id = rootFields(group.value).find(field => field.number === 1);
+    return new TextDecoder().decode(id.value);
+  });
+  assert.notEqual(groupIds[0], groupIds[2], 'Die beiden getrennten Vorkommen brauchen unterschiedliche Gruppen-IDs.');
+  assert.equal(rootFields(metadata[0].value).filter(field => field.number === 2).length, 1);
+  assert.equal(rootFields(metadata[2].value).filter(field => field.number === 2).length, 1);
+
+});
+
 test('verwendet kein Schwarz für Gruppen und färbt alle Punkt-Gruppen identisch rot', () => {
   const slides = [
     { type: 'point', content: 'Punkt A' },

@@ -328,11 +328,17 @@ export function createNativePresentation(slides, templates) {
     const objectField = pair.find(field => field.number === 13);
 
     // Ein Punkt ist immer eine eigene Gruppe. Aufeinanderfolgende Folien
-    // derselben aufgeteilten Bibelstelle teilen dagegen eine Gruppe.
+    // derselben aufgeteilten Bibelstelle teilen dagegen eine Gruppe. Taucht
+    // dieselbe Referenz später erneut auf, muss dafür eine neue Gruppe entstehen:
+    // Sonst fasst ProPresenter beide Stellen zusammen und zieht sie im Ablauf
+    // direkt zueinander, obwohl sie in der E-Mail getrennt stehen.
     const groupName = slide.type === 'point' ? 'Punkt' : slide.type === 'quote' ? 'Zitat' : slide.type === 'baptism' ? (slide.name || 'Taufe') : (slide.reference || 'Bibelstelle');
-    const groupKey = slide.type === 'point' ? `point:${index}` : `${slide.type}:${groupName}`;
-    if (groupKey !== lastGroupKey) groupNumber++;
-    lastGroupKey = groupKey;
+    const baseGroupKey = slide.type === 'point' ? `point:${index}` : `${slide.type}:${groupName}`;
+    if (baseGroupKey !== lastGroupKey) groupNumber++;
+    lastGroupKey = baseGroupKey;
+    // Die Laufnummer unterscheidet getrennte Vorkommen derselben Referenz,
+    // während direkt aufeinanderfolgende Teilfolien weiterhin gruppiert bleiben.
+    const groupKey = `${baseGroupKey}:run:${groupNumber}`;
     if (!groups.has(groupKey)) groups.set(groupKey, {
       id: crypto.randomUUID().toUpperCase(),
       color: slide.type === 'point'
