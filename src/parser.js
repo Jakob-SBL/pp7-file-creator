@@ -61,7 +61,7 @@ const referenceCore = `\\b(?:${bookPattern})\\s+\\d+(?:\\s*[:,.]\\s*\\d+[a-b]?(?
 // Unterstützt sowohl „Joh 15,16“ als auch „(Joh 15,16)“ sowie Referenzen
 // vor dem Text mit Übersetzungsangabe wie „(NGÜ)“.
 const translationSuffix = '(?:\\s+(?:NGÜ|NIV|ELB|HFA|SCH|LUT(?:HER)?(?:\\s*20\\d{2})?|GNB|NEÜ|NLB|EU|EÜ|SLT|ZB|REB))?';
-const referenceRegex = new RegExp(`(?:\\(\\s*${referenceCore}\\s*\\)|${referenceCore}(?:\\s*\\([^)]{2,12}\\))?${translationSuffix})`, 'i');
+const referenceRegex = new RegExp(`(?:\\(\\s*${referenceCore}\\s*\\)|${referenceCore}(?:\\s*\\([^\\r\\n)]{2,12}\\)?)?${translationSuffix})`, 'i');
 
 // Vorläufiger Richtwert für das aktuelle Bibelstellen-Theme. Der genaue Platz
 // hängt auch von Zeilenumbrüchen und der PP7-Darstellung ab; deshalb bleibt

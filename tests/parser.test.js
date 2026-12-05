@@ -8,8 +8,10 @@ test('teilt 1. Korinther 10:1-4 bei mindestens vier Versen unabhängig von Versg
   assert.equal(slides.length, 2, 'the available text area should be used more fully');
   assert.ok(slides.every(s => s.reference === '1. Korinther 10:1-4 (NGÜ)'));
   const combined = slides.map(s => s.content).join(' ');
-  assert.match(combined, /^1 Ihr/);
-  for (const verse of [1, 2, 3, 4]) assert.match(combined, new RegExp(`(?:^|\\s)${verse}\\s`));
+  assert.match(combined, /^Ihr/);
+  assert.doesNotMatch(combined, /^1 Ihr/, 'the parser must not invent a verse number absent from the email text');
+  for (const verse of [2, 3, 4]) assert.match(combined, new RegExp(`(?:^|\\s)${verse}\\s`));
+  assert.doesNotMatch(combined, /(?:^|\\s)1\\s/, 'verse 1 is not present in the pasted text and must not be added');
   assert.match(combined, /Christus war$/);
   assert.ok(slides.every(s => s.content.length <= 360));
   assert.ok(slides.some(s => !/^\\d{1,3}\\s/.test(s.content)), 'a slide may start within a verse');
@@ -36,7 +38,8 @@ test('teilt 1. Samuel 16,11-13 auch bei geschützten Leerzeichen nach Versnummer
   assert.ok(slides.every(s => s.type === 'bible'));
   assert.ok(slides.every(s => s.reference === '1. Samuel 16,11-13'));
   assert.ok(slides.every(s => s.passageGroupId === slides[0].passageGroupId), 'all split slides share a visual passage group');
-  assert.match(slides[0].content, /^11/);
+  assert.match(slides[0].content, /^Dann fragte/);
+  assert.doesNotMatch(slides[0].content, /^11\\s/, 'verse 11 is not present in the pasted text and must not be added');
   assert.ok(slides.some(s => /12\s*Da ließ Isai/.test(s.content)));
   assert.ok(slides.some(s => /13\s*Samuel nahm/.test(s.content)));
   assert.match(slides.at(-1).content, /Rama zurück\.$/);
@@ -62,6 +65,15 @@ test('verknüpft eine alleinstehende Referenz im Folgeabsatz mit dem Bibeltext',
   assert.match(slides[0].content, /^Nicht ihr habt mich erwählt/);
 });
 
+
+test('erkennt eine Bibelstelle auch mit nicht geschlossener Übersetzungsklammer', () => {
+  const slides = parseSermonEmail('Der Herr ist mein Hirte.\n\nJohannes 1, 1–5 (NGÜ');
+  assert.equal(slides.length, 1);
+  assert.equal(slides[0].type, 'bible');
+  assert.equal(slides[0].reference, 'Johannes 1, 1–5 (NGÜ');
+  assert.equal(slides[0].content, 'Der Herr ist mein Hirte.');
+  assert.doesNotMatch(slides[0].reference, /\)$/,'the parser must not add a missing closing parenthesis');
+});
 
 test('entfernt numerische eckige Quellenmarker, erhält aber Auslassungsklammern', () => {
   const slides = parseSermonEmail('David war gebräunt[6] und hatte schöne Augen [4]. Das bleibt [...] offen.');
@@ -209,7 +221,7 @@ test('erkennt Pluszeichen zwischen Versnummern in einer Bibelreferenz', () => {
   assert.equal(slides.length, 1);
   assert.equal(slides[0].type, 'bible');
   assert.equal(slides[0].reference, '4. Mose 27, 3+4 (NGÜ)');
-  assert.equal(slides[0].content, '3 Der Text der Bibelstelle.');
+  assert.equal(slides[0].content, 'Der Text der Bibelstelle.');
 });
 
 test('teilt den langen Text zu 4. Mose 27, 3+4 zuverlässig auf mehrere Folien', () => {
@@ -223,7 +235,7 @@ test('teilt den langen Text zu 4. Mose 27, 3+4 zuverlässig auf mehrere Folien',
   const combined = slides.map(slide => slide.content).join(' ').replace(/\s+/g, ' ').trim();
   assert.ok(combined.includes('Unser Vater ist in der Wüste gestorben.'));
   assert.ok(combined.includes('Gebt uns Grundbesitz, damit das Erbe unseres Vaters genauso behandelt wird wie das seiner Brüder.'));
-  assert.equal(combined.replace(/\s/g, ''), `3 ${text}`.replace(/\s/g, ''));
+  assert.equal(combined.replace(/\s/g, ''), text.replace(/\s/g, ''), 'the parser must not invent verse 3 when it is absent from the pasted text');
 });
 
 test('erkennt Buchstaben-Zusätze a und b an Versnummern', () => {
