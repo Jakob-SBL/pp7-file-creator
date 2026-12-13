@@ -16,6 +16,23 @@ const BOOKS = [
  ];
 
 const BOOK_ABBREVIATIONS = [
+  // Weitere gebräuchliche deutsche Kurzformen. Die Erkennung ist auf
+  // Buchnamen direkt vor einer Kapitelzahl begrenzt, damit normale Wörter
+  // im Fließtext nicht als Bibelbücher interpretiert werden.
+  ['1. Mo','1. Mose'],['1 Mo','1. Mose'],['1Mo','1. Mose'],
+  ['2. Mo','2. Mose'],['2 Mo','2. Mose'],['2Mo','2. Mose'],
+  ['3. Mo','3. Mose'],['3 Mo','3. Mose'],['3Mo','3. Mose'],
+  ['4. Mo','4. Mose'],['4 Mo','4. Mose'],['4Mo','4. Mose'],
+  ['5. Mo','5. Mose'],['5 Mo','5. Mose'],['5Mo','5. Mose'],
+  ['Jos','Josua'],['Ri','Richter'],['Rut','Rut'],
+  ['1. Kön','1. Könige'],['1 Kön','1. Könige'],['1Kön','1. Könige'],
+  ['2. Kön','2. Könige'],['2 Kön','2. Könige'],['2Kön','2. Könige'],
+  ['1. Chr','1. Chronik'],['1 Chr','1. Chronik'],['1Chr','1. Chronik'],
+  ['2. Chr','2. Chronik'],['2 Chr','2. Chronik'],['2Chr','2. Chronik'],
+  ['Esr','Esra'],['Neh','Nehemia'],['Est','Ester'],['Hi','Hiob'],
+  ['Klgl','Klagelieder'],['Hes','Hesekiel'],
+  ['1. Timo','1. Timotheus'],['1 Timo','1. Timotheus'],['1Timo','1. Timotheus'],
+  ['2. Timo','2. Timotheus'],['2 Timo','2. Timotheus'],['2Timo','2. Timotheus'],
   ['1. Sam','1. Samuel'],['1 Sam','1. Samuel'],['1Sam','1. Samuel'],
   ['2. Sam','2. Samuel'],['2 Sam','2. Samuel'],['2Sam','2. Samuel'],
   ['1. Kor','1. Korinther'],['1 Kor','1. Korinther'],['1Kor','1. Korinther'],

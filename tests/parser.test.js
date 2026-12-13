@@ -391,3 +391,33 @@ test('erkennt Psalm-Referenzen mit unsichtbaren Unicode-Bidi-Steuerzeichen aus E
   assert.equal(slides[0].reference, 'Psalm 139,16 (HFA)');
   assert.match(slides[0].content, /^Als ich gerade erst entstand/);
 });
+
+
+test('erkennt 2. Timo als 2. Timotheus bei Bibeltext mit NBSP und Quellenmarkern', () => {
+  const email = `16 Denn alles, was in der Schrift steht,[17] ist von Gottes Geist eingegeben, und dementsprechend groß ist auch der Nutzen der Schrift: Sie unterrichtet in der Wahrheit, deckt Schuld auf[18], bringt auf den richtigen Weg und erzieht zu einem Leben nach Gottes Willen.[19] (2. Timo 3,16)`;
+  const slides = parseSermonEmail(email);
+  assert.ok(slides.length >= 1);
+  assert.ok(slides.every(slide => slide.type === 'bible'));
+  assert.ok(slides.every(slide => slide.reference === '2. Timotheus 3,16'));
+  const content = slides.map(slide => slide.content).join(' ');
+  assert.match(content, /^16 Denn alles/);
+  assert.match(content, /Leben nach Gottes Willen\./);
+  assert.doesNotMatch(content, /2\. Timo|\[17\]|\[18\]|\[19\]/);
+});
+
+test('erkennt zusätzliche verbreitete deutsche Bibelbuch-Abkürzungen und expandiert sie', () => {
+  const cases = [
+    ['2. Timo 3,16', '2. Timotheus 3,16'],
+    ['1. Mo 1,1', '1. Mose 1,1'],
+    ['2 Kön 2,1', '2. Könige 2,1'],
+    ['1. Chr 4,9', '1. Chronik 4,9'],
+    ['Neh 8,10', 'Nehemia 8,10'],
+    ['Klgl 3,22', 'Klagelieder 3,22'],
+    ['Jos 1,9', 'Josua 1,9']
+  ];
+  for (const [input, expected] of cases) {
+    const slides = parseSermonEmail(`Ein kurzer Bibeltext. (${input})`);
+    assert.equal(slides[0].type, 'bible', input);
+    assert.equal(slides[0].reference, expected, input);
+  }
+});
