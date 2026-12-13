@@ -81,6 +81,17 @@ test('füllt Bibeltext und Bibelstellen-Referenz in getrennte Textfelder', () =>
   assert.ok(text.includes('1. Korinther 10, 21')); // nur noch in den unveränderten Dateimetadaten der Vorlage
 });
 
+test('stellt auch Versnummern vor dem NGÜ-Markierungszeichen ´ in PP7 hoch', () => {
+  const output = createNativeSlide(bibleTemplate, {
+    type: 'bible',
+    content: '8 Er selbst war nicht das Licht. 9 ´Der, auf den er hinwies,` war das wahre Licht.',
+    reference: 'Johannes 1,1-18 (NGÜ)'
+  });
+  const text = asLatin1(output);
+  assert.ok(text.includes('\\super 8\\nosupersub Er selbst'));
+  assert.ok(text.includes('\\super 9\\nosupersub \\u180?Der'));
+});
+
 test('verwendet beim Zitat den Autor im Referenzfeld der Bibelvorlage', () => {
   const output = createNativeSlide(bibleTemplate, { type: 'quote', content: 'Ein gutes Zitat', author: 'Max Muster' });
   const text = asLatin1(output);

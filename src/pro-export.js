@@ -131,7 +131,7 @@ function rtfText(value, superscriptVerseNumbers = false, underlineRanges = []) {
   const renderSegment = segment => {
     if (!superscriptVerseNumbers) return escapeRtfPlainText(segment);
 
-    const marker = /(^|\s)(\d{1,3})\s*(?=[\p{L}„“»"'(])/gu;
+    const marker = /(^|\s)(\d{1,3})\s*(?=[\p{L}„“»"'´(])/gu;
     let result = '';
     let cursor = 0;
 

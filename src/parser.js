@@ -168,7 +168,7 @@ function extractVerses(text, reference) {
   // Wenn die Referenz nur ein Kapitel nennt (z. B. „Lukas 18“), kann die
   // Versfolge aus den expliziten Versnummern im Text abgeleitet werden.
   // Bei einer Bereichsreferenz bleibt deren erste Versnummer maßgeblich.
-  const leadingMarker = text.trim().match(/^(\d{1,3})\s*(?=[\p{L}„“»›\x22\x27(])/u);
+  const leadingMarker = text.trim().match(/^(\d{1,3})\s*(?=[\p{L}„“»›\x22\x27\u00B4(])/u);
   const firstVerse = range?.first ?? (leadingMarker ? Number(leadingMarker[1]) : null);
   if (!Number.isInteger(firstVerse)) return null;
 
@@ -178,7 +178,7 @@ function extractVerses(text, reference) {
 
   // Die erste Versnummer steht häufig direkt am Textanfang. Sie wird einmal
   // entfernt und beim Zusammenstellen der Folien wieder vorangestellt.
-  const firstVerseMarker = new RegExp(`^${firstVerse}\\s*(?=[\\p{L}„“»›\\x22\\x27(])`, 'u');
+  const firstVerseMarker = new RegExp(`^${firstVerse}\\s*(?=[\\p{L}„“»›\\x22\\x27\\u00B4(])`, 'u');
   const hasLeadingVerseMarker = firstVerseMarker.test(text.trim());
   if (hasLeadingVerseMarker) text = text.trim().replace(firstVerseMarker, '');
   else text = text.trim();
@@ -190,7 +190,7 @@ function extractVerses(text, reference) {
     const remaining = text.slice(cursor);
     // Versnummern können direkt nach Satzzeichen oder schließenden
     // Anführungszeichen stehen, z. B. „…?« 19 »Warum …“.
-    const marker = new RegExp(`(^|[\\s,.;:!?—–»”\\-])(${verse})(?=\\s*[\\p{L}„“»›\\x22\\x27(])`, 'u');
+    const marker = new RegExp(`(^|[\\s,.;:!?—–»”\\-])(${verse})(?=\\s*[\\p{L}„“»›\\x22\\x27\\u00B4(])`, 'u');
     const found = marker.exec(remaining);
     if (!found) {
       // Bei expliziten Bereichen darf eine fehlende Nummer übersprungen

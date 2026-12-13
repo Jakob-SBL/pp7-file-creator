@@ -421,3 +421,21 @@ test('erkennt zusätzliche verbreitete deutsche Bibelbuch-Abkürzungen und expan
     assert.equal(slides[0].reference, expected, input);
   }
 });
+
+
+test('erkennt Versnummern vor dem NGÜ-Markierungszeichen ´ auch beim Aufteilen', () => {
+  const email = `Johannes 1,1-18 (NGÜ)\n8 Er selbst war nicht das Licht; sein Auftrag war es, auf das Licht hinzuweisen. 9 ´Der, auf den er hinwies,\` war das wahre Licht, das jeden Menschen erleuchtet – das Licht, das in die Welt kommen sollte.`;
+  const slides = parseSermonEmail(email);
+  assert.ok(slides.length >= 1);
+  assert.ok(slides.every(slide => slide.type === 'bible'));
+  const content = slides.map(slide => slide.content).join(' ');
+  assert.match(content, /(^|\s)8\s/);
+  assert.match(content, /(^|\s)9\s´Der/);
+  assert.match(content, /das wahre Licht/);
+});
+
+test('Browser-Vorschau berücksichtigt das NGÜ-Markierungszeichen bei Versnummern', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(mainSource, /„“»"'´\(\]/);
+});
