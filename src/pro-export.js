@@ -131,7 +131,7 @@ function rtfText(value, superscriptVerseNumbers = false, underlineRanges = []) {
   const renderSegment = segment => {
     if (!superscriptVerseNumbers) return escapeRtfPlainText(segment);
 
-    const marker = /(^|\s)(\d{1,3})\s*(?=[\p{L}„“»"'´(])/gu;
+    const marker = /(^|\s)(\d{1,3})(\s*)(?=[\p{L}„“»"'´(])/gu;
     let result = '';
     let cursor = 0;
 
@@ -139,7 +139,7 @@ function rtfText(value, superscriptVerseNumbers = false, underlineRanges = []) {
       const start = match.index;
       result += escapeRtfPlainText(segment.slice(cursor, start));
       result += escapeRtfPlainText(match[1]);
-      result += `\\super ${match[2]}\\nosupersub `;
+      result += `\\super ${match[2]}\\nosupersub ` + match[3].replace(/ /g, "\\'20").replace(/\u00a0/g, '\\~') + escapeRtfPlainText(match[3].replace(/[ \u00a0]/g, ''));
       cursor = start + match[0].length;
     }
 

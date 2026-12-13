@@ -408,3 +408,6 @@
   .lyrics-slide-card-heading { align-items:flex-start; flex-direction:column; }
   .lyrics-preview-group-label { justify-content:flex-start; }
 }
+
+
+.site-footer{padding:12px 20px 18px;text-align:center;color:#8a8f98;font-size:11px;}

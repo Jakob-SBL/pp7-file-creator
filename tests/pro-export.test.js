@@ -74,8 +74,8 @@ test('füllt Bibeltext und Bibelstellen-Referenz in getrennte Textfelder', () =>
     reference: 'Johannes 1,1-2 (NGÜ)'
   });
   const text = asLatin1(output);
-  assert.ok(text.includes('\\super 1\\nosupersub Am Anfang'));
-  assert.ok(text.includes('\\super 2\\nosupersub Und das Wort'));
+  assert.ok(text.includes("\\super 1\\nosupersub \\'20Am Anfang"));
+  assert.ok(text.includes("\\super 2\\nosupersub \\'20Und das Wort"));
   assert.ok(text.includes('Johannes 1,1-2 (NG\\u220?'));
   assert.ok(!text.includes('Ihr k'));
   assert.ok(text.includes('1. Korinther 10, 21')); // nur noch in den unveränderten Dateimetadaten der Vorlage
@@ -88,8 +88,8 @@ test('stellt auch Versnummern vor dem NGÜ-Markierungszeichen ´ in PP7 hoch', (
     reference: 'Johannes 1,1-18 (NGÜ)'
   });
   const text = asLatin1(output);
-  assert.ok(text.includes('\\super 8\\nosupersub Er selbst'));
-  assert.ok(text.includes('\\super 9\\nosupersub \\u180?Der'));
+  assert.ok(text.includes("\\super 8\\nosupersub \\'20Er selbst"));
+  assert.ok(text.includes('\\super 9\\nosupersub \\~\\u180?Der'));
 });
 
 test('verwendet beim Zitat den Autor im Referenzfeld der Bibelvorlage', () => {

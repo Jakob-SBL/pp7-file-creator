@@ -120,7 +120,7 @@ Zweite Zeile des Refrains"
     </section>
     <section class="panel export-bottom-toolbar predigt-only" id="export-bottom-toolbar" hidden><button class="primary export-all-slides">Präsentation herunterladen</button></section>
     <div id="empty-state" class="empty-state predigt-only"><span class="empty-icon">✦</span><strong>Noch keine Folien erstellt</strong><p>Füge oben deinen E-Mail-Text ein und klicke auf „Präsentation erstellen“.</p></div>
-  </main>`;
+  </main><footer class="site-footer">Last updated: 13.12.2026</footer>`;
 
 let slides = [];
 let pendingDeletion = null;
@@ -205,7 +205,7 @@ function renderUnderlinedText(text, ranges = []) {
 }
 function previewMarkup(slide) {
   const sub = ['bible', 'baptism'].includes(slide.type) ? slide.reference : slide.type === 'quote' ? slide.author : '';
-  const bibleBody = renderUnderlinedText(   slide.content || '',   (slide.type === 'bible' || slide.type === 'baptism')     ? (slide.underlineRanges || [])     : [] ).replace(/(^|\s|>)(\d{1,3})\s*(?=[\p{L}„“»"'´(])/gu, (_, space, number) => `${space}<sup class="verse-number">${number}</sup>`);
+  const bibleBody = renderUnderlinedText(   slide.content || '',   (slide.type === 'bible' || slide.type === 'baptism')     ? (slide.underlineRanges || [])     : [] ).replace(/(^|\s|>)(\d{1,3})(\s*)(?=[\p{L}„“»"'´(])/gu, (_, space, number, followingSpace) => `${space}<sup class="verse-number">${number}</sup>${followingSpace}`);
   const body = slide.type === 'bible' ? bibleBody : slide.type === 'baptism' ? `${escapeHtml(slide.name || '')}<br>${bibleBody}` : escapeHtml(slide.content || '');
   const theme = slide.type === 'point' ? 'point-theme-preview' : slide.type === 'quote' ? 'quote-theme-preview' : 'bible-theme-preview';
   return `<div class="preview-screen ${theme}"><div class="preview-main">${body}</div><div class="preview-sub">${escapeHtml(sub || '')}</div></div>`;
