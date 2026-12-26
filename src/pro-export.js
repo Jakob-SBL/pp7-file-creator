@@ -126,13 +126,12 @@ function escapeRtfPlainText(value) {
 }
 
 function escapeRtfPlainTextCaps(value) {
-  let out = '';
-  for (const char of String(value ?? '')) {
-    if (char === '\r') continue;
-    if (char === '\n') out += '\\line ';
-    else out += `\\caps ${escapeRtfPlainText(char)}`;
-  }
-  return out;
+  // All-Caps ist eine zusammenhängende RTF-Zeichenformatierung. Sie darf nicht
+  // für jedes einzelne Zeichen neu gesetzt werden: ProPresenter verarbeitet
+  // sehr viele direkt aufeinanderfolgende Formatierungswechsel nicht zuverlässig
+  // und kann dann mitten im Liedtext zur normalen Schreibweise zurückfallen.
+  const text = escapeRtfPlainText(value);
+  return text ? `\\caps ${text}\\caps0 ` : '';
 }
 
 function rtfText(value, superscriptVerseNumbers = false, underlineRanges = [], displayCaps = false) {
