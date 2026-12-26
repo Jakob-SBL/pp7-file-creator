@@ -125,11 +125,22 @@ function escapeRtfPlainText(value) {
   return out;
 }
 
-function rtfText(value, superscriptVerseNumbers = false, underlineRanges = []) {
+function escapeRtfPlainTextCaps(value) {
+  let out = '';
+  for (const char of String(value ?? '')) {
+    if (char === '\r') continue;
+    if (char === '\n') out += '\\line ';
+    else out += `\\caps ${escapeRtfPlainText(char)}`;
+  }
+  return out;
+}
+
+function rtfText(value, superscriptVerseNumbers = false, underlineRanges = [], displayCaps = false) {
   const text = String(value ?? '').replace(/\r\n?/g, '\n');
+  const renderPlain = segment => displayCaps ? escapeRtfPlainTextCaps(segment) : escapeRtfPlainText(segment);
 
   const renderSegment = segment => {
-    if (!superscriptVerseNumbers) return escapeRtfPlainText(segment);
+    if (!superscriptVerseNumbers) return renderPlain(segment);
 
     const marker = /(^|\s)(\d{1,3})(\s*)(?=[\p{L}„“»"'´(])/gu;
     let result = '';
@@ -137,13 +148,13 @@ function rtfText(value, superscriptVerseNumbers = false, underlineRanges = []) {
 
     for (const match of segment.matchAll(marker)) {
       const start = match.index;
-      result += escapeRtfPlainText(segment.slice(cursor, start));
-      result += escapeRtfPlainText(match[1]);
+      result += renderPlain(segment.slice(cursor, start));
+      result += renderPlain(match[1]);
       result += `\\super ${match[2]}\\nosupersub ` + match[3].replace(/ /g, "\\'20").replace(/\u00a0/g, '\\~') + escapeRtfPlainText(match[3].replace(/[ \u00a0]/g, ''));
       cursor = start + match[0].length;
     }
 
-    result += escapeRtfPlainText(segment.slice(cursor));
+    result += renderPlain(segment.slice(cursor));
     return result;
   };
 
@@ -174,7 +185,7 @@ function replaceRtfBody(rtfBytes, value, superscriptVerseNumbers = false, underl
   if (bodyStart < 0 || bodyEnd <= bodyStart) throw new Error('Textbereich in der PP7-Vorlage wurde nicht erkannt.');
   const prefix = rtf.slice(0, bodyStart + '\\cf2 '.length);
   const suffix = rtf.slice(bodyEnd);
-  const replacement = prefix + (displayCaps ? '\\caps ' : '') + rtfText(value, superscriptVerseNumbers, underlineRanges) + suffix;
+  const replacement = prefix + rtfText(value, superscriptVerseNumbers, underlineRanges, displayCaps) + suffix;
   return new TextEncoder().encode(replacement);
 }
 
@@ -615,6 +626,13 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
 
   const outputFields = [];
   let insertedSlides = false;
+  let insertedSongMetadata = false;
+  const songTitle = presentationTitle.trim() || 'Lyrics';
+  const songMetadata = encodeMessage([{
+    number: 3,
+    wire: 2,
+    value: new TextEncoder().encode(songTitle)
+  }]);
   for (const field of baseFields) {
     if (field.number === 12 || field.number === 13) {
       if (!insertedSlides) {
@@ -624,8 +642,13 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
       }
       continue;
     }
-    if (field.number === 3 && presentationTitle.trim()) {
-      outputFields.push({ ...field, value: new TextEncoder().encode(presentationTitle.trim()) });
+    if (field.number === 3) {
+      outputFields.push({ ...field, value: new TextEncoder().encode(songTitle) });
+    } else if (field.number === 14) {
+      if (!insertedSongMetadata) {
+        outputFields.push({ ...field, value: songMetadata });
+        insertedSongMetadata = true;
+      }
     } else if (field.number === 11 && updatedArrangement) {
       outputFields.push(updatedArrangement);
     } else {
@@ -633,5 +656,6 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
     }
   }
   if (!insertedSlides) throw new Error('Die Lyrics-Vorlage enthält keine Folienposition.');
+  if (!insertedSongMetadata) outputFields.push({ number: 14, wire: 2, value: songMetadata });
   return encodeMessage(outputFields);
 }

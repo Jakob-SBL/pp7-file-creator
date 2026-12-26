@@ -36,7 +36,7 @@ function parseTopLevel(bytes) {
 test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfolie und Instrumental-Abschluss', () => {
   const template = new Uint8Array(readFileSync(new URL('../templates/Template_Lyrics.pro', import.meta.url)));
   const slides = parseLyrics(
-    'V1 - First lyric line\nSecond lyric line\n\nC1 - Chorus line one\nChorus line two',
+    'V1 - First lyric line\nFilled with wonder of who You are\n\nC1 - Chorus line one\nChorus line two',
     'Erste Zeile\nZweite Zeile\n\nRefrain Zeile eins\nRefrain Zeile zwei'
   );
   const output = createNativeLyricsPresentation(slides, template, 'Test Song EN');
@@ -47,9 +47,15 @@ test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfoli
 
   assert.equal(objectFields.length, 3);
   assert.equal(groupFields.length, 3);
-  assert.ok(content.includes('First lyric line'));
-  assert.ok(content.includes('\\caps First lyric line')); // Anzeige in Versalien, gespeicherter Text bleibt unverändert.
+  assert.ok(content.includes('First lyric line')); // Stage Display Notes behalten die Originalschreibweise.
+  assert.ok(content.includes('\\caps F\\caps i\\caps r\\caps s\\caps t'));
+  assert.ok(content.includes('\\caps w\\caps o\\caps n\\caps d\\caps e\\caps r')); // Auch spätere Wörter der zweiten Zeile bleiben formatiert.
+  assert.ok(content.includes('Filled with wonder of who You are')); // Gespeicherter Lyrics-Text bleibt in Originalschreibweise erhalten.
   assert.ok(content.includes('Erste Zeile'));
+  assert.ok(content.includes('\\cf2 Erste Zeile\\line Zweite Zeile')); // Übersetzung bleibt ohne All-Caps-Formatierung.
+  const templateSongInfo = parseTopLevel(parseTopLevel(template).find(field => field.number === 14).value);
+  assert.equal(templateSongInfo.length, 1);
+  assert.equal(templateSongInfo[0].number, 3);
   assert.ok(content.includes('Chorus 1'));
   assert.ok(content.includes('Instrumental'));
   assert.ok(content.includes('\x08\x09')); // Der originale Slide-Transition-Marker bleibt am Instrumental-Slide erhalten.
@@ -58,10 +64,15 @@ test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfoli
   assert.ok(Buffer.from(instrumentalObject).includes(Buffer.from([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x3f]))); // Dauer: 1.0 Sekunden als Protobuf-f64.
   assert.ok(Buffer.from(instrumentalObject).includes(Buffer.from([0x30, 0x01]))); // Transition-Aktivierungsflag.
   assert.ok(content.includes('Test Song EN'));
+  const songInfo = parseTopLevel(fields.find(field => field.number === 14).value);
+  assert.equal(songInfo.length, 1);
+  assert.equal(songInfo[0].number, 3);
+  assert.equal(new TextDecoder().decode(songInfo[0].value), 'Test Song EN');
+  assert.ok(!Buffer.from(output).includes(Buffer.from([0x30, 0xa5, 0xda, 0xb9, 0x03]))); // Kein übernommener CCLI-Songcode.
   // Die Gruppen erhalten C1=C und V1=Q; die Instrumental-Folie behält ihren Cue-Hotkey I.
   assert.ok(content.includes('\"\x02\x08\x03'));
   assert.ok(content.includes('\"\x02\x08\x11'));
   assert.ok(content.includes('B\x02\x08\x09')); // Instrumental slide hotkey I, inherited from the source cue.
   // Der gesungene Text wird zusätzlich in das dritte RTF-Feld (Stage Display Notes) geschrieben.
-  assert.equal(content.split('First lyric line').length - 1, 2);
+  assert.equal(content.split('First lyric line').length - 1, 1);
 });
