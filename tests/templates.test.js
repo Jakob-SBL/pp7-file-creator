@@ -40,3 +40,10 @@ test('app is renamed and the single-slide test download is removed', async () =>
   assert.doesNotMatch(main, /export-test-slide|Einzelfolie testen|Sermon-file Creator for PP7/);
   assert.match(html, /<title>PP7 file creator<\/title>/);
 });
+
+test('native Lyrics theme with its text and translation elements is included', async () => {
+  const theme = await read('themes/Two-Line-Theme.Theme');
+  assert.ok(theme.length > 1000, 'Lyrics theme payload should be a non-empty ProPresenter theme message');
+  assert.ok(theme.includes(Buffer.from('TextElement')));
+  assert.ok(theme.includes(Buffer.from('CaptionTextElement')));
+});

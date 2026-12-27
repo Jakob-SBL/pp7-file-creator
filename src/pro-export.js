@@ -125,21 +125,11 @@ function escapeRtfPlainText(value) {
   return out;
 }
 
-function escapeRtfPlainTextCaps(value) {
-  // All-Caps ist eine zusammenhängende RTF-Zeichenformatierung. Sie darf nicht
-  // für jedes einzelne Zeichen neu gesetzt werden: ProPresenter verarbeitet
-  // sehr viele direkt aufeinanderfolgende Formatierungswechsel nicht zuverlässig
-  // und kann dann mitten im Liedtext zur normalen Schreibweise zurückfallen.
-  const text = escapeRtfPlainText(value);
-  return text ? `\\caps ${text}\\caps0 ` : '';
-}
-
-function rtfText(value, superscriptVerseNumbers = false, underlineRanges = [], displayCaps = false) {
+function rtfText(value, superscriptVerseNumbers = false, underlineRanges = []) {
   const text = String(value ?? '').replace(/\r\n?/g, '\n');
-  const renderPlain = segment => displayCaps ? escapeRtfPlainTextCaps(segment) : escapeRtfPlainText(segment);
 
   const renderSegment = segment => {
-    if (!superscriptVerseNumbers) return renderPlain(segment);
+    if (!superscriptVerseNumbers) return escapeRtfPlainText(segment);
 
     const marker = /(^|\s)(\d{1,3})(\s*)(?=[\p{L}„“»"'´(])/gu;
     let result = '';
@@ -147,13 +137,13 @@ function rtfText(value, superscriptVerseNumbers = false, underlineRanges = [], d
 
     for (const match of segment.matchAll(marker)) {
       const start = match.index;
-      result += renderPlain(segment.slice(cursor, start));
-      result += renderPlain(match[1]);
+      result += escapeRtfPlainText(segment.slice(cursor, start));
+      result += escapeRtfPlainText(match[1]);
       result += `\\super ${match[2]}\\nosupersub ` + match[3].replace(/ /g, "\\'20").replace(/\u00a0/g, '\\~') + escapeRtfPlainText(match[3].replace(/[ \u00a0]/g, ''));
       cursor = start + match[0].length;
     }
 
-    result += renderPlain(segment.slice(cursor));
+    result += escapeRtfPlainText(segment.slice(cursor));
     return result;
   };
 
@@ -184,7 +174,7 @@ function replaceRtfBody(rtfBytes, value, superscriptVerseNumbers = false, underl
   if (bodyStart < 0 || bodyEnd <= bodyStart) throw new Error('Textbereich in der PP7-Vorlage wurde nicht erkannt.');
   const prefix = rtf.slice(0, bodyStart + '\\cf2 '.length);
   const suffix = rtf.slice(bodyEnd);
-  const replacement = prefix + rtfText(value, superscriptVerseNumbers, underlineRanges, displayCaps) + suffix;
+  const replacement = prefix + (displayCaps ? '\\caps ' : '') + rtfText(value, superscriptVerseNumbers, underlineRanges) + suffix;
   return new TextEncoder().encode(replacement);
 }
 
@@ -440,18 +430,82 @@ export function createNativePresentation(slides, templates) {
 }
 
 /**
- * Erstellt eine native Lyrics-Präsentation aus der gelieferten What A God-
- * Präsentation. Es wird eine originale Liedfolie mit ihren drei RTF-Feldern
- * (Lyrics, Übersetzung und Stage-Display-Notes) geklont; Layout und Theme
- * bleiben dadurch erhalten.
+ * Überträgt die nativen Text-Element-Eigenschaften aus dem exportierten
+ * ProPresenter-Theme auf die entsprechenden Textfelder einer Folie.
+ * Die UUID und der Elementname der Folie bleiben erhalten; Layout- und
+ * Formatierungseigenschaften (einschließlich Theme-Schaltern wie All Caps)
+ * werden aus dem Theme übernommen.
  */
-export function createNativeLyricsPresentation(slides, templateBytes, presentationTitle = '') {
+function extractThemeTextElements(themeBytes) {
+  if (!(themeBytes instanceof Uint8Array)) {
+    throw new Error('Das Lyrics-Theme konnte nicht geladen werden.');
+  }
+  const root = parseMessage(themeBytes);
+  const themeRoot = root.find(field => field.number === 3 && field.wire === 2);
+  if (!themeRoot) throw new Error('Die Struktur des Lyrics-Themes wurde nicht erkannt.');
+  const themeContainer = parseMessage(themeRoot.value).find(field => field.number === 1 && field.wire === 2);
+  if (!themeContainer) throw new Error('Die Textfelder des Lyrics-Themes fehlen.');
+  const themeLayers = parseMessage(themeContainer.value).filter(field => field.number === 1 && field.wire === 2);
+  if (!themeLayers.length) throw new Error('Die Theme-Ebene mit den Textfeldern fehlt.');
+
+  const elements = new Map();
+  for (const layer of themeLayers) {
+    const element = parseMessage(layer.value).find(item => item.number === 1 && item.wire === 2);
+    if (!element) continue;
+    const elementFields = parseMessage(element.value);
+    const nameField = elementFields.find(item => item.number === 2 && item.wire === 2);
+    if (!nameField) continue;
+    const name = new TextDecoder().decode(nameField.value);
+    if (name === 'TextElement' || name === 'CaptionTextElement') elements.set(name, element.value);
+  }
+  if (!elements.has('TextElement') || !elements.has('CaptionTextElement')) {
+    throw new Error('Das Lyrics-Theme benötigt ein TextElement und ein CaptionTextElement.');
+  }
+  return elements;
+}
+
+function applyThemeTextElements(messageBytes, themeElements) {
+  const fields = parseMessage(messageBytes);
+  const idField = fields.find(field => field.number === 1 && field.wire === 2);
+  const nameField = fields.find(field => field.number === 2 && field.wire === 2);
+  if (idField && nameField) {
+    const name = new TextDecoder().decode(nameField.value);
+    const themeElement = themeElements.get(name);
+    if (themeElement) {
+      const themeFields = parseMessage(themeElement);
+      // Identität und Name gehören zur konkreten Folie; alle übrigen
+      // Element-Eigenschaften stammen aus dem Theme.
+      return encodeMessage([
+        ...fields.filter(field => field.number <= 2),
+        ...themeFields.filter(field => field.number > 2)
+      ]);
+    }
+  }
+
+  let changed = false;
+  const nextFields = fields.map(field => {
+    if (field.wire !== 2) return field;
+    try { parseMessage(field.value); } catch { return field; }
+    const next = applyThemeTextElements(field.value, themeElements);
+    if (next.length === field.value.length && next.every((byte, index) => byte === field.value[index])) return field;
+    changed = true;
+    return { ...field, value: next };
+  });
+  return changed ? encodeMessage(nextFields) : messageBytes;
+}
+
+/**
+ * Erstellt eine native Lyrics-Präsentation aus der Liedvorlage und überträgt
+ * vor dem Befüllen die Text-Element-Eigenschaften des originalen PP7-Themes.
+ */
+export function createNativeLyricsPresentation(slides, templateBytes, presentationTitle = '', themeBytes = null) {
   if (!Array.isArray(slides) || !slides.length) {
     throw new Error('Es gibt keine Lyrics-Folien zum Exportieren.');
   }
   if (!(templateBytes instanceof Uint8Array)) {
     throw new Error('Die Lyrics-ProPresenter-Vorlage konnte nicht geladen werden.');
   }
+  const themeElements = themeBytes ? extractThemeTextElements(themeBytes) : null;
 
   const baseFields = parseMessage(templateBytes);
   const metadataFields = baseFields.filter(field => field.number === 12);
@@ -525,13 +579,16 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
     const sourceMeta = isInstrumental ? instrumentalMetaTemplate : lyricMetaTemplate;
     const sourceObject = isInstrumental ? instrumentalObjectTemplate : lyricObjectTemplate;
     let objectBytes = isInstrumental ? preserveInstrumentalSlideTransition(sourceObject.value) : sourceObject.value;
+    if (!isInstrumental && themeElements) {
+      objectBytes = applyThemeTextElements(objectBytes, themeElements);
+    }
 
     if (!isInstrumental) {
       if (!String(slide.lyrics ?? '').trim()) {
         throw new Error(`Folie ${index + 1} enthält keinen Lyrics-Text.`);
       }
       const replacements = [
-        { text: slide.lyrics ?? '', displayCaps: true },
+        { text: slide.lyrics ?? '' },
         { text: slide.translation ?? '' },
         { text: slide.lyrics ?? '' }
       ];
@@ -625,13 +682,6 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
 
   const outputFields = [];
   let insertedSlides = false;
-  let insertedSongMetadata = false;
-  const songTitle = presentationTitle.trim() || 'Lyrics';
-  const songMetadata = encodeMessage([{
-    number: 3,
-    wire: 2,
-    value: new TextEncoder().encode(songTitle)
-  }]);
   for (const field of baseFields) {
     if (field.number === 12 || field.number === 13) {
       if (!insertedSlides) {
@@ -641,13 +691,8 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
       }
       continue;
     }
-    if (field.number === 3) {
-      outputFields.push({ ...field, value: new TextEncoder().encode(songTitle) });
-    } else if (field.number === 14) {
-      if (!insertedSongMetadata) {
-        outputFields.push({ ...field, value: songMetadata });
-        insertedSongMetadata = true;
-      }
+    if (field.number === 3 && presentationTitle.trim()) {
+      outputFields.push({ ...field, value: new TextEncoder().encode(presentationTitle.trim()) });
     } else if (field.number === 11 && updatedArrangement) {
       outputFields.push(updatedArrangement);
     } else {
@@ -655,6 +700,5 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
     }
   }
   if (!insertedSlides) throw new Error('Die Lyrics-Vorlage enthält keine Folienposition.');
-  if (!insertedSongMetadata) outputFields.push({ number: 14, wire: 2, value: songMetadata });
   return encodeMessage(outputFields);
 }
