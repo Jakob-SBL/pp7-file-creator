@@ -588,9 +588,12 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
         throw new Error(`Folie ${index + 1} enthält keinen Lyrics-Text.`);
       }
       const replacements = [
-        { text: slide.lyrics ?? '' },
+        // Die All-Caps-Formatierung wird als durchgehende RTF-Zeichenformatierung
+        // auf den vollständigen Lyrics-Text angewendet. Der Text selbst bleibt
+        // in seiner Originalschreibweise gespeichert; die Übersetzung bleibt normal.
+        { text: slide.lyrics ?? '', displayCaps: true },
         { text: slide.translation ?? '' },
-        { text: slide.lyrics ?? '' }
+        { text: slide.lyrics ?? '', displayCaps: true }
       ];
       const transformed = transformMessage(objectBytes, replacements);
       if (!transformed.changed || replacements.length) {

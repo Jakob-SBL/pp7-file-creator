@@ -121,7 +121,7 @@ Zweite Zeile des Refrains"
     </section>
     <section class="panel export-bottom-toolbar predigt-only" id="export-bottom-toolbar" hidden><button class="primary export-all-slides">Präsentation herunterladen</button></section>
     <div id="empty-state" class="empty-state predigt-only"><span class="empty-icon">✦</span><strong>Noch keine Folien erstellt</strong><p>Füge oben deinen E-Mail-Text ein und klicke auf „Präsentation erstellen“.</p></div>
-  </main><footer class="site-footer">Last updated: 26.12.2026</footer>`;
+  </main><footer class="site-footer">Last updated: 29.12.2026</footer>`;
 
 let slides = [];
 let pendingDeletion = null;

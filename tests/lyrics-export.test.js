@@ -49,8 +49,9 @@ test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfoli
   assert.equal(objectFields.length, 3);
   assert.equal(groupFields.length, 3);
   assert.ok(content.includes('First lyric line'));
-  assert.ok(content.includes('First lyric line')); // Originalschreibweise bleibt gespeichert; All Caps kommt aus dem nativen Theme.
-  assert.ok(!content.includes('\\caps First lyric line'));
+  assert.ok(content.includes('First lyric line')); // Originalschreibweise bleibt gespeichert.
+  assert.ok(content.includes('\\caps First lyric line')); // All Caps gilt für den vollständigen Lyrics-Text.
+  assert.ok(!content.includes('\\caps Erste Zeile')); // Übersetzung bleibt von All Caps ausgenommen.
   assert.ok(content.includes('Erste Zeile'));
   assert.ok(content.includes('Chorus 1'));
   assert.ok(content.includes('Instrumental'));
