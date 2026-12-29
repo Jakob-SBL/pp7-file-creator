@@ -146,3 +146,29 @@ test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfoli
   // Der gesungene Text wird zusätzlich in das dritte RTF-Feld (Stage Display Notes) geschrieben.
   assert.equal(content.split('First lyric line').length - 1, 2);
 });
+
+
+test('schreibt die Instrumental-Gruppe mit vollständigem nativen RGBA-Datensatz für den 1-Sekunden-Dissolve', () => {
+  const template = new Uint8Array(readFileSync(new URL('../templates/Template_Lyrics.pro', import.meta.url)));
+  const slides = parseLyrics('V1 - First lyric line\nSecond lyric line', '');
+  const output = createNativeLyricsPresentation(slides, template, 'Dissolve metadata test');
+  const instrumentalGroup = parseTopLevel(output)
+    .filter(field => field.number === 12)
+    .map(field => {
+      const group = parseMessage(field.value).find(item => item.number === 1 && item.wire === 2);
+      if (!group) return null;
+      const groupFields = parseMessage(group.value);
+      const name = groupFields.find(item => item.number === 2 && item.wire === 2);
+      return name && new TextDecoder().decode(name.value) === 'Instrumental' ? groupFields : null;
+    })
+    .find(Boolean);
+
+  assert.ok(instrumentalGroup, 'Instrumental-Gruppenmetadaten vorhanden');
+  const rgba = instrumentalGroup.find(field => field.number === 3 && field.wire === 2);
+  assert.ok(rgba, 'vollständiger RGBA-Datensatz vorhanden');
+  const components = parseMessage(rgba.value);
+  assert.deepEqual(components.map(field => field.number), [1, 2, 3, 4]);
+  assert.deepEqual(components.map(field => field.wire), [5, 5, 5, 5]);
+  assert.deepEqual(components.slice(0, 3).map(field => [...field.value]), [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  assert.deepEqual([...components[3].value], [0, 0, 128, 63]);
+});

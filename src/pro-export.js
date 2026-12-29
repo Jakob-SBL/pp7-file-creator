@@ -612,7 +612,14 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
       .map(field => {
         if (field.number === 1) return { ...field, value: replaceUuidText(field.value, groupId) };
         if (field.number === 2) return { ...field, value: new TextEncoder().encode(groupName) };
-        if (field.number === 3) return { ...field, value: makeColorMessage(slide.groupColor || [0, 0, 0]) };
+        if (field.number === 3) {
+          // PP7 expects the complete RGBA message here, including explicit
+          // zero-valued RGB components. The manually corrected 1-second
+          // Dissolve reference stores all four fixed32 components. Do not
+          // collapse the black RGB values to omitted/default protobuf fields.
+          const color = isInstrumental ? [0, 0, 0] : (slide.groupColor || [0, 0, 0]);
+          return { ...field, value: makeColorMessage(color) };
+        }
         return field;
       });
     const hotkeyCode = groupHotkeys[groupCode];
