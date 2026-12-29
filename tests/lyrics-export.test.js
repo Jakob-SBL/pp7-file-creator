@@ -33,6 +33,85 @@ function parseTopLevel(bytes) {
   return fields;
 }
 
+
+function parseMessage(bytes) {
+  const fields = [];
+  let offset = 0;
+  while (offset < bytes.length) {
+    let tag;
+    [tag, offset] = readVarint(bytes, offset);
+    const number = tag >>> 3;
+    const wire = tag & 7;
+    let value;
+    if (wire === 0) {
+      [value, offset] = readVarint(bytes, offset);
+    } else if (wire === 2) {
+      let length;
+      [length, offset] = readVarint(bytes, offset);
+      value = bytes.slice(offset, offset + length);
+      offset += length;
+    } else if (wire === 1) {
+      value = bytes.slice(offset, offset + 8);
+      offset += 8;
+    } else if (wire === 5) {
+      value = bytes.slice(offset, offset + 4);
+      offset += 4;
+    } else {
+      throw new Error('Unbekannter Wire-Type');
+    }
+    fields.push({ number, wire, value });
+  }
+  return fields;
+}
+
+function findRtfRangeLengths(bytes, result = []) {
+  let fields;
+  try {
+    fields = parseMessage(bytes);
+  } catch {
+    return result;
+  }
+  const rtfField = fields.find(field =>
+    field.wire === 2 &&
+    new TextDecoder().decode(field.value.slice(0, 6)) === '{\\rtf1'
+  );
+  if (rtfField) {
+    const rangeContainer = fields.find(field => field.number === 3 && field.wire === 2);
+    if (rangeContainer) {
+      const rangeRecord = parseMessage(rangeContainer.value).find(field => {
+        if (field.number !== 13 || field.wire !== 2) return false;
+        const record = parseMessage(field.value);
+        return record.some(item => item.number === 2 && item.wire === 0);
+      });
+      if (rangeRecord) {
+        const record = parseMessage(rangeRecord.value);
+        const details = record.find(field => field.number === 1 && field.wire === 2);
+        if (details) {
+          const length = parseMessage(details.value).find(field => field.number === 2 && field.wire === 0);
+          if (length) result.push(length.value);
+        }
+      }
+    }
+  }
+  for (const field of fields) {
+    if (field.wire === 2 && !field.value.slice(0, 6).every((byte, i) => byte === Buffer.from('{\\rtf1')[i])) {
+      findRtfRangeLengths(field.value, result);
+    }
+  }
+  return result;
+}
+
+test('aktualisiert den nativen Textformatierungsbereich auf die tatsächliche Lyrics-Zeichenlänge', () => {
+  const template = new Uint8Array(readFileSync(new URL('../templates/Template_Lyrics.pro', import.meta.url)));
+  const lyrics = 'This first lyric line deliberately contains more than fifty characters\\nThis second lyric line also deliberately exceeds fifty characters';
+  const slides = parseLyrics(lyrics, 'Übersetzung erste Zeile\\nÜbersetzung zweite Zeile');
+  const output = createNativeLyricsPresentation(slides, template, 'Long range test');
+  const rangeLengths = findRtfRangeLengths(output);
+  assert.ok(rangeLengths.length > 0);
+  assert.equal(rangeLengths[0], slides[0].lyrics.length);
+  assert.ok(rangeLengths[0] > 50);
+});
+
 test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfolie und Instrumental-Abschluss', () => {
   const template = new Uint8Array(readFileSync(new URL('../templates/Template_Lyrics.pro', import.meta.url)));
   const slides = parseLyrics(

@@ -178,6 +178,42 @@ function replaceRtfBody(rtfBytes, value, superscriptVerseNumbers = false, underl
   return new TextEncoder().encode(replacement);
 }
 
+function updateTextRangeMetadata(bytes, textLength) {
+  const fields = parseMessage(bytes);
+  let changed = false;
+  const nextFields = fields.map(field => {
+    if (field.number !== 13 || field.wire !== 2) return field;
+
+    let rangeFields;
+    try {
+      rangeFields = parseMessage(field.value);
+    } catch {
+      return field;
+    }
+
+    // The range record has field 1 (a nested range with the character count)
+    // and field 2 (an enabled flag). Other field-13 records describe font data.
+    const rangeContainer = rangeFields.find(item => item.number === 1 && item.wire === 2);
+    const enabledField = rangeFields.find(item => item.number === 2 && item.wire === 0);
+    if (!rangeContainer || !enabledField) return field;
+
+    const rangeDetails = parseMessage(rangeContainer.value);
+    const lengthFieldIndex = rangeDetails.findIndex(item => item.number === 2 && item.wire === 0);
+    if (lengthFieldIndex < 0) return field;
+
+    const updatedDetails = rangeDetails.map((item, index) =>
+      index === lengthFieldIndex ? { ...item, value: textLength } : item
+    );
+    const updatedRange = rangeFields.map(item => item === rangeContainer
+      ? { ...item, value: encodeMessage(updatedDetails) }
+      : item);
+    changed = true;
+    return { ...field, value: encodeMessage(updatedRange) };
+  });
+
+  return changed ? encodeMessage(nextFields) : bytes;
+}
+
 function transformMessage(bytes, replacements) {
   let fields;
   try {
@@ -185,15 +221,33 @@ function transformMessage(bytes, replacements) {
   } catch {
     return { bytes, changed: false };
   }
+
+  // In ProPresenter's TextElement, the RTF payload (field 5) and its text
+  // range metadata (inside field 3 -> field 13) are siblings. Replacing only
+  // the RTF leaves the template's old character count in place, which can
+  // truncate character-based formatting such as All Caps.
+  const directRtfIndex = fields.findIndex(field =>
+    field.wire === 2 &&
+    field.value.length >= RTF_PREFIX.length &&
+    new TextDecoder().decode(field.value.slice(0, RTF_PREFIX.length)) === RTF_PREFIX
+  );
+  const directReplacement = directRtfIndex >= 0 ? replacements.shift() : null;
   let changed = false;
-  const nextFields = fields.map(field => {
-    if (field.wire !== 2) return field;
-    if (field.value.length >= RTF_PREFIX.length && new TextDecoder().decode(field.value.slice(0, RTF_PREFIX.length)) === RTF_PREFIX) {
-      const replacement = replacements.shift();
-      if (!replacement) return field;
+  let nextFields = fields.map((field, index) => {
+    if (index === directRtfIndex && directReplacement) {
       changed = true;
-      return {   ...field,   value: replaceRtfBody(     field.value,     replacement.text,     replacement.superscriptVerseNumbers,     replacement.underlineRanges || [],     replacement.displayCaps || false   ) };
+      return {
+        ...field,
+        value: replaceRtfBody(
+          field.value,
+          directReplacement.text,
+          directReplacement.superscriptVerseNumbers,
+          directReplacement.underlineRanges || [],
+          directReplacement.displayCaps || false
+        )
+      };
     }
+    if (field.wire !== 2) return field;
     const nested = transformMessage(field.value, replacements);
     if (nested.changed) {
       changed = true;
@@ -201,6 +255,17 @@ function transformMessage(bytes, replacements) {
     }
     return field;
   });
+
+  if (directReplacement) {
+    const rangeFieldIndex = nextFields.findIndex(field => field.number === 3 && field.wire === 2);
+    if (rangeFieldIndex >= 0) {
+      nextFields = nextFields.map((field, index) => index === rangeFieldIndex
+        ? { ...field, value: updateTextRangeMetadata(field.value, String(directReplacement.text ?? '').length) }
+        : field);
+      changed = true;
+    }
+  }
+
   return changed ? { bytes: encodeMessage(nextFields), changed: true } : { bytes, changed: false };
 }
 
