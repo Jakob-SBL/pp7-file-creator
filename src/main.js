@@ -5,7 +5,6 @@ import { parseLyrics, LYRICS_GROUPS } from './lyrics.js';
 import bibleTemplateUrl from '../templates/Template_MUC-Bibelvers.pro?url';
 import pointTemplateUrl from '../templates/Template_Stichpunkte.pro?url';
 import lyricsTemplateUrl from '../templates/Template_Lyrics.pro?url';
-import lyricsThemeUrl from '../themes/Two-Line-Theme.Theme?url';
 
 const app = document.querySelector('#app');
 app.innerHTML = `
@@ -639,19 +638,10 @@ async function exportLyricsPresentation() {
   button.textContent = 'Erstelle PP7-Datei …';
   status.textContent = 'Die ProPresenter-Vorlage wird verarbeitet.';
   try {
-    const [templateResponse, themeResponse] = await Promise.all([
-      fetch(lyricsTemplateUrl),
-      fetch(lyricsThemeUrl)
-    ]);
+    const templateResponse = await fetch(lyricsTemplateUrl);
     if (!templateResponse.ok) throw new Error('Die Lyrics-ProPresenter-Vorlage konnte nicht geladen werden.');
-    if (!themeResponse.ok) throw new Error('Das originale Lyrics-Theme konnte nicht geladen werden.');
-    const [templateBuffer, themeBuffer] = await Promise.all([
-      templateResponse.arrayBuffer(),
-      themeResponse.arrayBuffer()
-    ]);
-    const templateBytes = new Uint8Array(templateBuffer);
-    const themeBytes = new Uint8Array(themeBuffer);
-    const outputBytes = createNativeLyricsPresentation(lyricsSlides, templateBytes, $('lyrics-filename').value.trim() || 'Lyrics', themeBytes);
+    const templateBytes = new Uint8Array(await templateResponse.arrayBuffer());
+    const outputBytes = createNativeLyricsPresentation(lyricsSlides, templateBytes, $('lyrics-filename').value.trim() || 'Lyrics');
     const blob = new Blob([outputBytes], { type: 'application/octet-stream' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

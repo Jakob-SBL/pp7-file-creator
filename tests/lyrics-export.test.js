@@ -35,12 +35,11 @@ function parseTopLevel(bytes) {
 
 test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfolie und Instrumental-Abschluss', () => {
   const template = new Uint8Array(readFileSync(new URL('../templates/Template_Lyrics.pro', import.meta.url)));
-  const theme = new Uint8Array(readFileSync(new URL('../themes/Two-Line-Theme.Theme', import.meta.url)));
   const slides = parseLyrics(
     'V1 - First lyric line\nSecond lyric line\n\nC1 - Chorus line one\nChorus line two',
     'Erste Zeile\nZweite Zeile\n\nRefrain Zeile eins\nRefrain Zeile zwei'
   );
-  const output = createNativeLyricsPresentation(slides, template, 'Test Song EN', theme);
+  const output = createNativeLyricsPresentation(slides, template, 'Test Song EN');
   const fields = parseTopLevel(output);
   const objectFields = fields.filter(field => field.number === 13);
   const groupFields = fields.filter(field => field.number === 12);
@@ -49,9 +48,9 @@ test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfoli
   assert.equal(objectFields.length, 3);
   assert.equal(groupFields.length, 3);
   assert.ok(content.includes('First lyric line'));
-  assert.ok(content.includes('First lyric line')); // Originalschreibweise bleibt gespeichert.
-  assert.ok(content.includes('\\caps First lyric line')); // All Caps gilt für den vollständigen Lyrics-Text.
-  assert.ok(!content.includes('\\caps Erste Zeile')); // Übersetzung bleibt von All Caps ausgenommen.
+  assert.ok(content.includes('First lyric line')); // Originalschreibweise bleibt unverändert.
+  assert.ok(content.includes('Second lyric line'));
+  assert.ok(!content.includes('\\caps')); // SlideWerk erzwingt keine All-Caps-RTF-Formatierung.
   assert.ok(content.includes('Erste Zeile'));
   assert.ok(content.includes('Chorus 1'));
   assert.ok(content.includes('Instrumental'));
