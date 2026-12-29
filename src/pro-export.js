@@ -608,20 +608,33 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
     const sourceGroupPrototype = groupPrototypeByName.get(groupName.toLowerCase()) || groupPrototype;
 
     const groupFields = sourceGroupPrototype
-      .filter(field => ![4, 5, 6].includes(field.number))
+      // Field 4 must remain present (as an empty message) on the Instrumental
+      // group. ProPresenter writes it in a manually configured transition
+      // reference; dropping it makes the generated transition behave wrongly.
+      .filter(field => isInstrumental ? ![5, 6].includes(field.number) : ![4, 5, 6].includes(field.number))
       .map(field => {
         if (field.number === 1) return { ...field, value: replaceUuidText(field.value, groupId) };
         if (field.number === 2) return { ...field, value: new TextEncoder().encode(groupName) };
         if (field.number === 3) {
-          // PP7 expects the complete RGBA message here, including explicit
-          // zero-valued RGB components. The manually corrected 1-second
-          // Dissolve reference stores all four fixed32 components. Do not
-          // collapse the black RGB values to omitted/default protobuf fields.
-          const color = isInstrumental ? [0, 0, 0] : (slide.groupColor || [0, 0, 0]);
+          // Match the manually configured ProPresenter Instrumental group:
+          // its black color is represented by the alpha component only (RGB
+          // are protobuf defaults), not by four explicit fixed32 fields.
+          const color = slide.groupColor || [0, 0, 0];
+          if (isInstrumental) {
+            return {
+              ...field,
+              value: encodeMessage([
+                { number: 4, wire: 5, value: new Uint8Array(new Float32Array([1]).buffer) }
+              ])
+            };
+          }
           return { ...field, value: makeColorMessage(color) };
         }
         return field;
       });
+    if (isInstrumental && !groupFields.some(field => field.number === 4)) {
+      groupFields.push({ number: 4, wire: 2, value: new Uint8Array() });
+    }
     const hotkeyCode = groupHotkeys[groupCode];
     if (hotkeyCode !== undefined) {
       groupFields.push({

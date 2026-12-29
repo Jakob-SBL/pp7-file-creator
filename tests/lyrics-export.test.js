@@ -148,7 +148,7 @@ test('erstellt eine native Lyrics-Präsentation mit drei Textfeldern je Liedfoli
 });
 
 
-test('schreibt die Instrumental-Gruppe mit vollständigem nativen RGBA-Datensatz für den 1-Sekunden-Dissolve', () => {
+test('schreibt die Instrumental-Gruppenmetadaten wie in der manuell funktionierenden PP7-Referenz', () => {
   const template = new Uint8Array(readFileSync(new URL('../templates/Template_Lyrics.pro', import.meta.url)));
   const slides = parseLyrics('V1 - First lyric line\nSecond lyric line', '');
   const output = createNativeLyricsPresentation(slides, template, 'Dissolve metadata test');
@@ -164,11 +164,13 @@ test('schreibt die Instrumental-Gruppe mit vollständigem nativen RGBA-Datensatz
     .find(Boolean);
 
   assert.ok(instrumentalGroup, 'Instrumental-Gruppenmetadaten vorhanden');
-  const rgba = instrumentalGroup.find(field => field.number === 3 && field.wire === 2);
-  assert.ok(rgba, 'vollständiger RGBA-Datensatz vorhanden');
-  const components = parseMessage(rgba.value);
-  assert.deepEqual(components.map(field => field.number), [1, 2, 3, 4]);
-  assert.deepEqual(components.map(field => field.wire), [5, 5, 5, 5]);
-  assert.deepEqual(components.slice(0, 3).map(field => [...field.value]), [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
-  assert.deepEqual([...components[3].value], [0, 0, 128, 63]);
+  const color = instrumentalGroup.find(field => field.number === 3 && field.wire === 2);
+  assert.ok(color, 'Instrumental-Farbmetadaten vorhanden');
+  const components = parseMessage(color.value);
+  assert.deepEqual(components.map(field => field.number), [4], 'RGB bleiben implizite Protobuf-Standardwerte');
+  assert.deepEqual(components.map(field => field.wire), [5]);
+  assert.deepEqual([...components[0].value], [0, 0, 128, 63], 'Alpha bleibt 1.0');
+  const transitionMetadata = instrumentalGroup.find(field => field.number === 4 && field.wire === 2);
+  assert.ok(transitionMetadata, 'Feld 4 muss wie in der manuell korrigierten PP7-Datei vorhanden sein');
+  assert.equal(transitionMetadata.value.length, 0, 'Feld 4 ist in der PP7-Referenz ein leeres Message-Feld');
 });
