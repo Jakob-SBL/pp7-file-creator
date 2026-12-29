@@ -99,6 +99,62 @@ function preserveInstrumentalSlideTransition(objectBytes) {
   return objectBytes;
 }
 
+/**
+ * The UUID in transition field 2 identifies ProPresenter's built-in transition
+ * definition (e.g. Cross Dissolve). It must remain the canonical template UUID.
+ * uuidRemapBytes() is still used for slide/group object IDs, but must not
+ * rewrite this definition ID or ProPresenter treats the transition as invalid.
+ *
+ * Path inside the instrumental slide object:
+ * field 10 (cue) -> field 23 -> field 2 -> field 5 (transition) -> field 2
+ * (transition definition reference).
+ */
+function getNestedLengthDelimitedField(bytes, path) {
+  let current = bytes;
+  for (const number of path) {
+    const field = parseMessage(current).find(item => item.number === number && item.wire === 2);
+    if (!field) throw new Error(`Das native Transition-Feld ${number} fehlt.`);
+    current = field.value;
+  }
+  return current;
+}
+
+function replaceNestedLengthDelimitedField(bytes, path, replacementValue) {
+  const [number, ...rest] = path;
+  const fields = parseMessage(bytes);
+  let replaced = false;
+  const updated = fields.map(field => {
+    if (!replaced && field.number === number && field.wire === 2) {
+      replaced = true;
+      return {
+        ...field,
+        value: rest.length
+          ? replaceNestedLengthDelimitedField(field.value, rest, replacementValue)
+          : replacementValue
+      };
+    }
+    return field;
+  });
+  if (!replaced) throw new Error(`Das native Transition-Feld ${number} fehlt.`);
+  return encodeMessage(updated);
+}
+
+function restoreInstrumentalTransitionDefinitionId(originalObjectBytes, remappedPairBytes) {
+  const transitionDefinitionPath = [10, 23, 2, 5, 2];
+  const canonicalDefinitionId = getNestedLengthDelimitedField(originalObjectBytes, transitionDefinitionPath);
+  const pairFields = parseMessage(remappedPairBytes);
+  const objectFieldIndex = pairFields.findIndex(field => field.number === 13 && field.wire === 2);
+  if (objectFieldIndex < 0) throw new Error('Das Instrumental-Slide-Objekt fehlt nach der UUID-Aktualisierung.');
+  const updatedObject = replaceNestedLengthDelimitedField(
+    pairFields[objectFieldIndex].value,
+    transitionDefinitionPath,
+    canonicalDefinitionId
+  );
+  return encodeMessage(pairFields.map((field, index) =>
+    index === objectFieldIndex ? { ...field, value: updatedObject } : field
+  ));
+}
+
 function replaceUuidText(bytes, uuid) {
   let text = '';
   for (const byte of bytes) text += String.fromCharCode(byte);
@@ -594,7 +650,12 @@ export function createNativeLyricsPresentation(slides, templateBytes, presentati
       objectBytes = transformed.bytes;
     }
 
-    const pairBytes = uuidRemapBytes([sourceMeta.original, encodeField({ ...sourceObject, value: objectBytes })]);
+    let pairBytes = uuidRemapBytes([sourceMeta.original, encodeField({ ...sourceObject, value: objectBytes })]);
+    if (isInstrumental) {
+      // Keep the built-in Cross Dissolve definition UUID intact. Only the
+      // slide/group instance UUIDs should be regenerated.
+      pairBytes = restoreInstrumentalTransitionDefinitionId(objectBytes, pairBytes);
+    }
     const pairFields = parseMessage(pairBytes);
     const metaField = pairFields.find(field => field.number === 12);
     const objectField = pairFields.find(field => field.number === 13);

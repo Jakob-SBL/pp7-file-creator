@@ -174,3 +174,41 @@ test('schreibt die Instrumental-Gruppenmetadaten wie in der manuell funktioniere
   assert.ok(transitionMetadata, 'Feld 4 muss wie in der manuell korrigierten PP7-Datei vorhanden sein');
   assert.equal(transitionMetadata.value.length, 0, 'Feld 4 ist in der PP7-Referenz ein leeres Message-Feld');
 });
+
+
+test('behält die kanonische ProPresenter-ID des Cross-Dissolve-Typs trotz UUID-Neuzuordnung bei', () => {
+  const template = new Uint8Array(readFileSync(new URL('../templates/Template_Lyrics.pro', import.meta.url)));
+  const slides = parseLyrics('V1 - First lyric line\nSecond lyric line', '');
+  const output = createNativeLyricsPresentation(slides, template, 'Cross Dissolve UUID test');
+
+  const readDefinitionIdFromObject = object => {
+    const field = (bytes, number) => parseMessage(bytes).find(item => item.number === number && item.wire === 2)?.value;
+    const cue = field(object, 10);
+    const cueData = field(cue, 23);
+    const payload = field(cueData, 2);
+    const transition = field(payload, 5);
+    return field(transition, 2);
+  };
+
+  const templateFields = parseTopLevel(template);
+  const instrumentalMeta = templateFields.filter(field => field.number === 12).find(meta => {
+    const group = parseMessage(meta.value).find(field => field.number === 1 && field.wire === 2);
+    const name = group && parseMessage(group.value).find(field => field.number === 2 && field.wire === 2);
+    return name && new TextDecoder().decode(name.value) === 'Instrumental';
+  });
+  const memberText = new TextDecoder('latin1').decode(
+    parseMessage(instrumentalMeta.value).find(field => field.number === 2 && field.wire === 2).value
+  );
+  const memberId = memberText.match(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/i)?.[0];
+  const templateObject = templateFields.filter(field => field.number === 13)
+    .find(field => new TextDecoder('latin1').decode(field.value).includes(memberId));
+  const generatedObject = parseTopLevel(output).filter(field => field.number === 13).at(-1);
+
+  assert.ok(templateObject, 'Instrumental-Vorlagenobjekt gefunden');
+  assert.ok(generatedObject, 'Erzeugtes Instrumental-Objekt gefunden');
+  assert.deepEqual(
+    [...readDefinitionIdFromObject(generatedObject.value)],
+    [...readDefinitionIdFromObject(templateObject.value)],
+    'Die UUID der eingebauten Cross-Dissolve-Definition darf nicht durch die Slide-UUID-Neuzuordnung verändert werden'
+  );
+});
